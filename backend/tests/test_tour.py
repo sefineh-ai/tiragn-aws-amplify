@@ -118,7 +118,7 @@ def test_waiting_case_stays_about_twenty_minutes_old(seeded, engine):
     assert sub == later - timedelta(minutes=23) and hist == sub
 
 
-def test_proxy_serves_tour_studies_without_a_token_and_nothing_else(client, seeded, proxy, make_user, engine):  # noqa: F811
+def test_proxy_serves_tour_studies_to_everyone_and_nothing_else(client, seeded, proxy, make_user, engine):  # noqa: F811
     with engine.begin() as c:
         uid = c.execute(
             text(
@@ -146,6 +146,11 @@ def test_proxy_serves_tour_studies_without_a_token_and_nothing_else(client, seed
         proxy.get(f"/dicomweb/studies/{uid}/series", headers={"authorization": "Bearer junk"}).status_code
         == 401
     )
+    # Anyone signed in (any role, no relation to the tour case) sees the tour images too, as a
+    # visitor does; their token still does not open anybody else's study.
+    outsider = make_user("physician")
+    assert proxy.get(f"/dicomweb/studies/{uid}/series", headers=outsider.headers).status_code == 200
+    assert proxy.get("/dicomweb/studies/1.2.3.9/series", headers=outsider.headers).status_code == 403
 
 
 def test_tour_report_pdf_is_made_but_nobody_is_notified(seeded, engine):

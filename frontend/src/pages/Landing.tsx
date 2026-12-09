@@ -59,7 +59,7 @@ export function Landing() {
               <Link to="/sign-in" className="button lp-btn-outline">Sign in</Link>
             </div>
           )}
-          <p className="lp-tour-link"><Link to="/tour">Take the tour: a 2 a.m. emergency, start to finish, no sign-in →</Link></p>
+          <p className="lp-tour-link"><Link to="/tour">Take the tour: follow a 2 a.m. emergency from upload to signed report. No sign-in required.</Link></p>
         </div>
       <Ticker />
       </section>

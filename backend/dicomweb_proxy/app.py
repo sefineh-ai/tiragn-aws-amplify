@@ -77,7 +77,6 @@ def _query(request: Request, rest: str, uid: str) -> str:
 
 
 async def proxy(request: Request) -> Response:
-    # No token at all: the public judge tour, which may read only the studies of tour cases.
     principal = None
     if request.headers.get("authorization", "").strip():
         try:
@@ -95,21 +94,25 @@ async def proxy(request: Request) -> Response:
     if not uid or not UID.match(uid) or len(uid) > 64:
         return _error(400, "study_required", "A valid StudyInstanceUID is required")
 
-    if principal is None:
-        with session_scope() as db:
-            tour_study = db.scalar(
-                select(CaseStudy)
-                .join(Case, Case.id == CaseStudy.case_id)
-                .where(
-                    CaseStudy.study_instance_uid == uid,
-                    CaseStudy.ingest_status == "imported",
-                    Case.tour_key.is_not(None),
-                )
-                .limit(1)
+    # The public tour's studies are served to everyone, signed in or not: a signed-in person
+    # (any role) opening the tour must see the same images as a visitor. A bad token was
+    # already refused above. Every other study needs a signed-in person with access.
+    with session_scope() as db:
+        tour_study = db.scalar(
+            select(CaseStudy)
+            .join(Case, Case.id == CaseStudy.case_id)
+            .where(
+                CaseStudy.study_instance_uid == uid,
+                CaseStudy.ingest_status == "imported",
+                Case.tour_key.is_not(None),
             )
-            if tour_study is None:
-                return _error(401, "unauthorized", "Sign in required")
-            return await _forward(request, rest, uid, tour_study.image_set_id)
+            .limit(1)
+        )
+        tour_image_set = tour_study.image_set_id if tour_study is not None else None
+    if tour_study is not None:
+        return await _forward(request, rest, uid, tour_image_set)
+    if principal is None:
+        return _error(401, "unauthorized", "Sign in required")
 
     with session_scope() as db:
         user = db.scalar(select(User).where(User.auth_user_id == principal.sub))

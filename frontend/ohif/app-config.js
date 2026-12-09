@@ -53,10 +53,13 @@
     routerBasename: '/ohif',
     extensions: [],
     modes: [],
-    customizationService: {},
+    // No first-run walkthrough over the images: our radiologists and visitors to the public tour
+    // open the viewer to read a study, not to take OHIF's guided tour.
+    customizationService: { 'ohif.tours': { $set: [] } },
     showStudyList: false,
-    // OHIF's own notice that it is not a certified medical device: shown once per browser.
-    investigationalUseDialog: { option: 'configure' },
+    // OHIF's banner about its own regulatory status covered the bottom of the image. Our Terms
+    // of Service cover how the platform may be used, so the banner is not shown.
+    investigationalUseDialog: { option: 'never' },
     maxNumberOfWebWorkers: 3,
     showWarningMessageForCrossOrigin: false,
     showCPUFallbackMessage: true,

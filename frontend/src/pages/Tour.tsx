@@ -50,10 +50,10 @@ const ADDIS = 'Africa/Addis_Ababa'
 const STEP_LABEL: Record<string, string> = {
   submitted: 'Referral sent from Addis Ababa',
   ingesting: 'Images checked and de-identified',
-  queued: 'In the queue, emergency first',
+  queued: 'Placed at the top of the queue',
   claimed: 'Claimed by our radiologist in the United States',
   in_review: 'Reading started',
-  reported: 'Report signed and sent',
+  reported: 'Report signed and sent to the physician',
 }
 const SECTION_ORDER = ['technique', 'comparison', 'findings', 'impression']
 const clock = (iso: string | null | undefined, tz: string) => fmtTime(iso, tz, { dateStyle: undefined, timeStyle: 'short' })
@@ -75,19 +75,19 @@ function inAddis(hhmm: string, tz: string) {
 
 const CHAPTERS = [
   ['referral', 'The referral'],
-  ['team', 'Who is awake'],
-  ['images', 'The images'],
+  ['team', 'On duty'],
+  ['images', 'The reading'],
   ['report', 'The report'],
   ['queue', 'The queue'],
-  ['cases', 'Ten more cases'],
+  ['cases', 'Case history'],
   ['dashboard', 'The dashboard'],
-  ['built', 'How it is built'],
+  ['built', 'Architecture'],
 ] as const
 
 export function Tour() {
   const { data, error, reload } = useLoad(() => get<TourData>('/tour'))
   const [active, setActive] = useState<string>('referral')
-  useEffect(() => { document.title = 'Judge tour · Tiragn' }, [])
+  useEffect(() => { document.title = 'Tour · Tiragn' }, [])
   useEffect(() => {
     if (!data) return
     const io = new IntersectionObserver(
@@ -131,11 +131,12 @@ function Story({ data, c, active }: { data: TourData; c: Story; active: string }
       <section className="tour-hero">
         <div className="tour-wrap tour-hero-grid">
           <div>
-            <p className="lp-eyebrow">Judge tour · no sign-in needed</p>
+            <p className="lp-eyebrow">Product tour · No sign-in required</p>
             <h1>A {clock(c.submitted_at, ADDIS)} emergency in Addis Ababa, reported in {fmtMinutes(c.turnaround_minutes)}.</h1>
             <p className="tour-lead">
-              Follow one real night on Tiragn as our referring physicians, radiologists and administrators see it. Every case here
-              runs on the live platform, built from public research CT scans.
+              Follow a chest CT from the moment it is sent at night in Addis Ababa to the signed report our radiologist
+              in New York returns. Each step shows the live platform as the referring physician, our radiologists and
+              our administrators see it.
             </p>
             <div className="tour-hero-actions">
               <a href="#referral" className="button primary">Start the tour</a>
@@ -150,7 +151,7 @@ function Story({ data, c, active }: { data: TourData; c: Story; active: string }
             <div className="tour-clock-link" aria-hidden="true"><span /></div>
             <div className="tour-clock day">
               <span className="tour-clock-ico" aria-hidden="true">{IconSun}</span>
-              <div><span className="tour-clock-city">{place(radTz)}</span><strong>{clock(c.submitted_at, radTz)}</strong><span className="tour-clock-note">Our radiologist is on duty</span></div>
+              <div><span className="tour-clock-city">{place(radTz)}</span><strong>{clock(c.submitted_at, radTz)}</strong><span className="tour-clock-note">Our radiologist is on shift</span></div>
             </div>
             <div className="tour-clock-case">
               <PriorityBadge p={c.priority} />
@@ -160,10 +161,10 @@ function Story({ data, c, active }: { data: TourData; c: Story; active: string }
         </div>
         <div className="tour-wrap">
           <div className="tour-facts">
-            <div><strong>{clock(c.submitted_at, ADDIS)}</strong><span>sent in Addis Ababa</span></div>
-            <div><strong>{c.claimed_after_minutes ?? '—'} min</strong><span>until our radiologist claimed it</span></div>
-            <div><strong>{fmtMinutes(c.turnaround_minutes)}</strong><span>to a signed report</span></div>
-            <div><strong>{fmtMinutes(target)}</strong><span>target for an emergency</span></div>
+            <div><strong>{clock(c.submitted_at, ADDIS)}</strong><span>scan sent, Addis Ababa time</span></div>
+            <div><strong>{c.claimed_after_minutes ?? '—'} min</strong><span>until our radiologist claimed the case</span></div>
+            <div><strong>{fmtMinutes(c.turnaround_minutes)}</strong><span>from upload to signed report</span></div>
+            <div><strong>{fmtMinutes(target)}</strong><span>target for an emergency case</span></div>
           </div>
         </div>
       </section>
@@ -176,10 +177,10 @@ function Story({ data, c, active }: { data: TourData; c: Story; active: string }
         </ol>
       </nav>
 
-      <Chapter id="referral" n={1} who="Referring physician" title="A referral at 2 a.m.">
+      <Chapter id="referral" n={1} who="Referring physician" title="An emergency referral at 2 a.m.">
         <p className="tour-intro">
-          {c.submitter?.name}, a referring physician in Addis Ababa, sends a chest CT for a patient who arrived during the night,
-          marked <PriorityBadge p="emergency" />. That sets a {fmtMinutes(target)} target.
+          {c.submitter?.name}, a referring physician in Addis Ababa, sends a chest CT for a patient admitted during the night
+          and marks it as an emergency. Tiragn sets a {fmtMinutes(target)} target for the signed report.
         </p>
         <div className="tour-referral">
           <div className="tour-referral-head">
@@ -195,16 +196,17 @@ function Story({ data, c, active }: { data: TourData; c: Story; active: string }
           </dl>
         </div>
         <Highlights items={[
-          [IconWifi, 'Built for slow connections', 'Files go straight to Amazon S3 in 8 MB parts; a dropped connection resumes from the last part instead of starting again.'],
-          [IconShield, 'Private by design', 'Names and identifiers are removed from the images when they arrive, and every view is recorded in the audit log.'],
+          [IconWifi, 'Built for slow connections', 'Images upload directly to Amazon S3 in 5 MB parts. If the connection drops, the upload resumes from the last completed part.'],
+          [IconShield, 'Private by design', 'Patient names and identifiers are removed from the images on arrival, and every view is recorded in the audit log.'],
         ]} />
       </Chapter>
 
-      <Chapter id="team" n={2} who="Our radiologists" title="While Addis Ababa sleeps, our radiologists in the United States are at work">
+      <Chapter id="team" n={2} who="Our radiologists" title="While Addis Ababa sleeps, our radiologists in the United States are on shift">
         <p className="tour-intro">
-          It is {clock(c.submitted_at, ADDIS)} in Addis Ababa and {clock(c.submitted_at, radTz)} in {place(radTz)}. The case goes to
-          the top of the queue for every radiologist on duty who reads chest CT. If nobody claims an emergency within 10 minutes,
-          a timer set for that exact minute (Amazon EventBridge Scheduler) escalates it by SMS.
+          When it is {clock(c.submitted_at, ADDIS)} in Addis Ababa, it is {clock(c.submitted_at, radTz)} in {place(radTz)}. The case
+          goes straight to the top of the queue for every on-duty radiologist who reads chest CT. If no one claims an emergency
+          within 10 minutes, a timer set for that exact minute in Amazon EventBridge Scheduler escalates it to the administrators
+          and to every eligible radiologist who is on duty or has opted in to escalations.
         </p>
         <div className="tour-split">
           <div className="tour-panel">
@@ -220,7 +222,7 @@ function Story({ data, c, active }: { data: TourData; c: Story; active: string }
             {c.turnaround_minutes != null && target ? <TargetBar tat={c.turnaround_minutes} target={target} /> : null}
           </div>
           <div className="tour-panel">
-            <h3 className="tour-h3">Our radiologists on this tour</h3>
+            <h3 className="tour-h3">Our radiologists and their shifts</h3>
             <ul className="tour-team">
               {data.radiologists.map((r) => (
                 <li key={r.name}>
@@ -238,19 +240,19 @@ function Story({ data, c, active }: { data: TourData; c: Story; active: string }
 
       <Chapter id="images" n={3} who="Our radiologists" title="Reading the images">
         <p className="tour-intro">
-          This is the viewer our radiologists use, with the case's own images: scroll through the slices, change the window,
-          measure. The browser never talks to the image store directly; every request goes through our DICOMweb proxy, which
-          checks access to the case first.
+          This is the diagnostic viewer our radiologists use, loaded with this case's images. Scroll through the slices, adjust
+          the window and take measurements. The browser never connects to the image store: every image request passes through
+          our DICOMweb proxy, which first checks that the person may see this case.
         </p>
         <ViewerPoster slices={slices} label={`${c.modality} ${c.body_part} · ${c.case_number}`}>
           <Viewer studies={asStudies(c)} defaultMode="ohif" />
         </ViewerPoster>
         <p className="small muted">
-          Images: {data.attribution.dataset}, <a href={data.attribution.url} target="_blank" rel="noreferrer">public research data</a>, {data.attribution.license}.
+          Images: <a href={data.attribution.url} target="_blank" rel="noreferrer">{data.attribution.dataset}</a> research collection, {data.attribution.license}.
         </p>
       </Chapter>
 
-      <Chapter id="report" n={4} who="Referring physician" title="A signed report, an SMS, and an unread message">
+      <Chapter id="report" n={4} who="Referring physician" title="The signed report reaches the referring physician">
         {c.report && (
           <div className="tour-report-grid">
             <article className="tour-card tour-report">
@@ -285,25 +287,25 @@ function Story({ data, c, active }: { data: TourData; c: Story; active: string }
                     </li>
                   ))}
                 </ul>
-                <p className="small muted">The 2 a.m. report has not been opened yet; the referring physician will see it first thing in the morning.</p>
+                <p className="small muted">The physician has not opened the 2 a.m. report yet. It will be waiting at the top of their notifications in the morning.</p>
               </div>
             </aside>
           </div>
         )}
         <Highlights items={[
-          [IconKey, 'Signed with a second check', "Signing needs the radiologist's password again, and their two-factor code when it is on."],
-          [IconLock, 'Never changed after signing', 'A signed report is locked. Corrections are added as signed addenda.'],
-          [IconCheck, 'Tamper-evident', 'The hash is recomputed from the stored report each time; any change breaks it.'],
+          [IconKey, 'Confirmed at signing', 'The radiologist re-enters their password to sign, plus their two-factor code when it is enabled.'],
+          [IconLock, 'Locked after signing', 'A signed report cannot be edited. Any correction is issued as a separate, signed addendum.'],
+          [IconCheck, 'Tamper-evident', 'A SHA-256 fingerprint is recomputed every time the report is shown, so any change is detected.'],
         ]} />
-        <p className="small muted">Tour reports describe only the nodules that the expert readers of the public LIDC-IDRI dataset outlined on each scan.</p>
+        <p className="small muted">The findings in these reports are derived from nodule outlines drawn by expert readers in the LIDC-IDRI collection.</p>
       </Chapter>
 
       {data.waiting && <WaitingChapter w={data.waiting} />}
 
-      <Chapter id="cases" n={6} who="Case history" title="Ten more cases, by day and by night">
+      <Chapter id="cases" n={6} who="Case history" title="Ten days of cases, day and night">
         <p className="tour-intro">
-          Over the previous ten days, cases sent by day were read by our radiologists in Ethiopia, and cases sent at night by our
-          radiologists in the United States. Every report has been opened by the referring physician.
+          Over the past ten days, day cases were read by our radiologists in Ethiopia and night cases by our radiologists in the
+          United States. Each card shows who read the case and how its turnaround compares with the target.
         </p>
         <div className="tour-cases">
           {data.completed.map((r) => {
@@ -332,8 +334,8 @@ function Story({ data, c, active }: { data: TourData; c: Story; active: string }
       {p && (
         <Chapter id="dashboard" n={7} who="Administrators" title="The administrators' dashboard">
           <p className="tour-intro">
-            The same dashboard our administrators use, computed over the tour's cases and radiologists. Night is 20:00 to 08:00 in
-            Addis Ababa: the goal is that a case sent at night is read as fast as one sent by day.
+            This is the dashboard our administrators use, calculated from the cases on this page. Night cases are those sent
+            between 20:00 and 08:00 Addis Ababa time, and the aim is to report them as quickly as day cases.
           </p>
           <div className="tiles tour-tiles">
             <div className="tile"><span className="muted small">Median turnaround</span><strong>{fmtMinutes(p.turnaround.overall.median_minutes)}</strong><span className="small muted">{p.turnaround.overall.count} reports</span></div>
@@ -362,7 +364,7 @@ function Story({ data, c, active }: { data: TourData; c: Story; active: string }
         <div className="tour-wrap tour-cta-inner">
           <div>
             <h2>Every hour covered, day and night.</h2>
-            <p>Send a scan from anywhere in Ethiopia and get a signed report from our radiologists.</p>
+            <p>Send a scan from anywhere in Ethiopia and receive a signed report from our radiologists, at any hour.</p>
           </div>
           <div className="tour-hero-actions">
             <Link to="/sign-up" className="button primary">Create an account</Link>
@@ -376,11 +378,11 @@ function Story({ data, c, active }: { data: TourData; c: Story; active: string }
 
 const STACK: [string, string, string][] = [
   ['AWS Amplify', 'Hosts this site and runs sign-in (with optional two-factor) and the PostgreSQL database.', 'Hosting'],
-  ['AWS Lambda and Amazon API Gateway', 'Run the API; nothing is always on, and every release can be rolled back.', 'API'],
-  ['Amazon SQS', 'Image import, report PDFs and notifications, each with a dead-letter queue.', 'Jobs'],
-  ['Amazon EventBridge Scheduler', 'One timer per case for escalation and claim expiry, at the exact minute.', 'Timers'],
-  ['DICOMweb proxy', 'A Lambda that checks access to every image request before it reaches the image store.', 'Images'],
-  ['Amazon SES, End User Messaging, CloudWatch', 'Email and SMS delivery; alarms watch the queues and errors.', 'Alerts'],
+  ['AWS Lambda and Amazon API Gateway', 'Run the API, and scale to zero when no one is using it.', 'API'],
+  ['Amazon SQS', 'Queues image import, report PDFs and notifications, each with a dead-letter queue for failed jobs.', 'Jobs'],
+  ['Amazon EventBridge Scheduler', 'Sets one timer per case for escalation and claim expiry, to the exact minute.', 'Timers'],
+  ['DICOMweb proxy', 'A Lambda function that checks access before any image request reaches the image store.', 'Images'],
+  ['Amazon SES, End User Messaging, CloudWatch', 'Deliver email and SMS, with alarms on the queues and on errors.', 'Alerts'],
 ]
 
 function Highlights({ items }: { items: [ReactNode, string, string][] }) {
@@ -413,10 +415,10 @@ function WaitingChapter({ w }: { w: Summary }) {
   const [open, setOpen] = useState(false)
   const waited = ago(w.queued_at)
   return (
-    <Chapter id="queue" n={5} who="Our radiologists" title="Waiting for our radiologists">
+    <Chapter id="queue" n={5} who="Our radiologists" title="A new case in the queue">
       <p className="tour-intro">
-        Another referral has just arrived and no radiologist has opened it yet. This is how it appears in the queue of every
-        radiologist on duty who reads chest CT: emergency cases first, then the oldest.
+        A new referral has just arrived and no one has opened it yet. This is how it appears to every on-duty radiologist who
+        reads chest CT: emergencies first, then the cases that have waited longest.
       </p>
       <div className="tour-card tour-queue-item">
         <div className="row between wrap">
@@ -430,7 +432,7 @@ function WaitingChapter({ w }: { w: Summary }) {
         </div>
       </div>
       {open && <Viewer studies={asStudies(w)} defaultMode="quick" />}
-      <p className="small muted">A radiologist claims it with one click; the claim is atomic, so two radiologists can never read the same case.</p>
+      <p className="small muted">Claiming takes one click. Claims are atomic, so two radiologists can never end up reading the same case.</p>
     </Chapter>
   )
 }
