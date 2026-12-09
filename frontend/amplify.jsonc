@@ -1,0 +1,38 @@
+{
+  "name": "tiragn",
+  "env": {
+    "production": {},
+    "preview": {}
+  },
+  "deploy": {
+    "install": "npm ci",
+    "build": "npm run build",
+    "output_directory": "dist"
+  },
+  // Client-side routes (/cases/42, /privacy, links in emails) load the app instead of a 404.
+  "spa_fallback": "/index.html",
+  // The OHIF viewer (FR-VIEW-01) is a second single-page app under /ohif/ with its own page.
+  "routes": {
+    "/ohif": { "to": "/ohif/index.html" },
+    "/ohif/viewer": { "to": "/ohif/index.html" },
+    "/ohif/viewer/*": { "to": "/ohif/index.html" }
+  },
+  "backend": {
+    // Sign-in settings (SRS FR-AUTH, FR-SEC-04/05). This block replaces the defaults whole,
+    // so emailAndPassword.enabled must stay true.
+    "auth": {
+      "appName": "Tiragn",
+      "emailAndPassword": {
+        "enabled": true,
+        // FR-AUTH-02: verify email before first login (off by default in Gen 3).
+        "requireEmailVerification": true,
+        // OWASP ASVS L2 (FR-SEC-15) recommends at least 12 characters.
+        "minPasswordLength": 12
+      },
+      "plugins": {
+        // FR-AUTH-05: TOTP for radiologists and admins (enforced per role by the API).
+        "twoFactor": { "enabled": true }
+      }
+    }
+  }
+}

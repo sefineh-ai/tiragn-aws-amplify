@@ -1,0 +1,105 @@
+"""EventBridge Scheduler target (FR-CLM-04, FR-SHF-04, FR-VER-04; AC-04, AC-07).
+
+Events:
+- {"timer": "escalation", "case_id": ...}   one-time, at queued_at + threshold (exact minute)
+- {"timer": "claim", "claim_id": ...}       one-time, at the claim's expiry
+- {"timer": "sweep"}                        recurring safety net for missed timers
+- {"timer": "license_check"}                daily: suspend expired licenses, warn 30 days ahead
+Every action re-checks the database, so late or repeated firings do nothing harmful.
+"""
+
+from __future__ import annotations
+
+import logging
+import uuid
+from datetime import UTC, date, datetime, timedelta
+from typing import Any
+
+from sqlalchemy import select
+
+from app import audit
+from app.db import session_scope
+from app.logging import configure_logging
+from app.models import License, RadiologistProfile, User
+from app.services import cases as svc
+from app.services import licenses, notify, tour
+
+configure_logging()
+log = logging.getLogger("tiragn.timers")
+
+
+def license_check(today: date | None = None) -> dict[str, int]:
+    today = today or datetime.now(UTC).date()
+    expired = warned = 0
+    tour_emails = {spec["email"] for spec in tour.ACCOUNTS.values()}
+    with session_scope() as db:
+        for profile in db.scalars(
+            select(RadiologistProfile).where(RadiologistProfile.verification_status == "approved")
+        ):
+            user = db.get(User, profile.user_id)
+            if user is not None and user.email in tour_emails:
+                continue  # judge-tour radiologists are sample accounts with no license document
+            valid = licenses.valid(db, profile.user_id, today)
+            if valid is None and user is not None:  # FR-VER-04: suspend access automatically
+                profile.verification_status = "expired"
+                audit.record(
+                    db, None, "radiologist.license_expired", target_type="user", target_id=str(user.id)
+                )
+                notify.notify(
+                    db,
+                    user,
+                    "license.expiring",
+                    "Your license has expired",
+                    "Queue access is paused until an administrator approves a renewed license.",
+                    dedupe=f"license_expired:{user.id}:{today}",
+                )
+                expired += 1
+        soon = today + timedelta(days=30)
+        for lic in db.scalars(
+            select(License).where(
+                License.kind == "license",
+                License.expires_on <= soon,
+                License.expires_on >= today,
+                License.expiry_notified_at.is_(None),
+            )
+        ):
+            user = db.get(User, lic.radiologist_id)
+            if user:
+                notify.notify(
+                    db,
+                    user,
+                    "license.expiring",
+                    "Your license expires soon",
+                    f"License {lic.license_number} expires on {lic.expires_on.isoformat()}. "
+                    "Upload the renewed license to keep queue access.",
+                    dedupe=f"license_warn:{lic.id}",
+                )
+                lic.expiry_notified_at = datetime.now(UTC)
+                warned += 1
+    return {"expired": expired, "warned": warned}
+
+
+def handler(event: dict[str, Any], _context: Any) -> dict[str, Any]:
+    timer = event.get("timer")
+    if timer == "escalation":
+        with session_scope() as db:
+            esc = svc.escalate(db, uuid.UUID(str(event["case_id"])))
+        result: Any = {"escalated": esc is not None}
+    elif timer == "claim":
+        with session_scope() as db:
+            result = {"expired": svc.expire_claim(db, uuid.UUID(str(event["claim_id"])))}
+    elif timer == "license_check":
+        result = license_check()
+    else:
+        with session_scope() as db:
+            result = svc.sweep_timers(db)
+    log.info(
+        "timer",
+        extra={
+            "timer": timer or "sweep",
+            "result": result,
+            "case_id": event.get("case_id"),
+            "claim_id": event.get("claim_id"),
+        },
+    )
+    return result

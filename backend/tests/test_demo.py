@@ -1,0 +1,117 @@
+"""Shared demo accounts for judges: created and restored by an operator command, usable like any
+account, and unable to change anything that would lock out the others sharing them."""
+
+from __future__ import annotations
+
+import uuid
+
+import pytest
+from conftest import queued_case, token
+from sqlalchemy import select, text
+
+from app import db as dbm
+from app.models import License, Notification, RadiologistProfile, User
+from app.services import demo, licenses, notify, operator, signin_admin, storage
+
+PASSWORD = "shared-demo-Password-1"
+
+
+@pytest.fixture
+def accounts(engine, monkeypatch):
+    calls: dict[str, list] = {"set_password": [], "verify": []}
+
+    def create_user(email, password, name):
+        sub = f"auth-{uuid.uuid4().hex[:12]}"
+        with engine.begin() as c:
+            c.execute(text('insert into auth."user"(id, email) values (:s, :e)'), {"s": sub, "e": email})
+        return sub
+
+    monkeypatch.setattr(signin_admin, "create_user", create_user)
+    monkeypatch.setattr(signin_admin, "find_user", lambda email: None)
+    monkeypatch.setattr(signin_admin, "set_password", lambda sub, pw: calls["set_password"].append(sub))
+    monkeypatch.setattr(signin_admin, "unban", lambda sub: True)
+    monkeypatch.setattr(signin_admin, "verify_email", lambda sub: calls["verify"].append(sub) or True)
+    with dbm.session_scope() as db:
+        out = operator.run(db, {"ops": "demo_accounts", "password": PASSWORD})
+    assert out == {"accounts": [spec["email"] for spec in demo.ACCOUNTS.values()]}
+    with dbm.session_scope() as db:
+        users = {u.role: (u.id, u.auth_user_id, u.email) for u in db.scalars(select(User))}
+    return users, calls
+
+
+def headers(users, role):
+    _, sub, email = users[role]
+    return {"authorization": f"Bearer {token(sub, email)}"}
+
+
+def test_operator_creates_usable_accounts_and_running_it_again_resets_them(accounts):
+    users, calls = accounts
+    assert set(users) == {"admin", "radiologist", "physician"}
+    rid = users["radiologist"][0]
+    with dbm.session_scope() as db:
+        prof = db.get(RadiologistProfile, rid)
+        assert prof is not None and prof.verification_status == "approved"
+        assert licenses.valid(db, rid) is not None and licenses.has_cv(db, rid)
+        for lic in db.scalars(select(License).where(License.radiologist_id == rid)):
+            assert lic.document_s3_key and storage.get_bytes(lic.document_s3_key).startswith(b"%PDF-")
+        prof.verification_status = "expired"  # as if something had changed it
+        out = operator.run(db, {"ops": "demo_accounts", "password": PASSWORD})
+    assert len(out["accounts"]) == 3 and len(calls["set_password"]) == 3
+    with dbm.session_scope() as db:
+        prof = db.get(RadiologistProfile, rid)
+        assert prof is not None and prof.verification_status == "approved"
+        assert db.scalar(select(text("count(*)")).select_from(User)) == 3
+
+
+def test_short_password_is_refused(engine):
+    with dbm.session_scope() as db:
+        assert "error" in operator.run(db, {"ops": "demo_accounts", "password": "short"})
+
+
+def test_shared_accounts_cannot_lock_out_the_others(client, accounts, make_user):
+    users, _ = accounts
+    other = make_user("physician")
+    me = client.get("/api/v1/me", headers=headers(users, "admin"))
+    assert me.status_code == 200 and me.json()["shared"] is True
+
+    refused = [
+        client.patch("/api/v1/me", json={"full_name": "Someone else"}, headers=headers(users, "physician")),
+        client.post(
+            f"/api/v1/admin/users/{other.id}/suspend",
+            json={"reason": "testing suspension"},
+            headers=headers(users, "admin"),
+        ),
+        client.put("/api/v1/admin/settings", json={"values": {}}, headers=headers(users, "admin")),
+        client.put(
+            "/api/v1/radiologists/me/availability",
+            json={"timezone": "Africa/Addis_Ababa", "windows": [], "unavailable": []},
+            headers=headers(users, "radiologist"),
+        ),
+    ]
+    for r in refused:
+        assert r.status_code == 403 and r.json()["error"]["code"] == "shared_account", r.text
+
+    # An ordinary account is not affected.
+    ok = client.patch("/api/v1/me", json={"full_name": "Dr. New Name"}, headers=other.headers)
+    assert ok.status_code == 200 and ok.json()["shared"] is False
+
+
+def test_shared_accounts_do_the_real_work(client, accounts):
+    users, _ = accounts
+    from conftest import Actor
+
+    _, sub, email = users["physician"]
+    physician = Actor(users["physician"][0], sub, email, "physician")
+    case = queued_case(client, physician)
+    claim = client.post(f"/api/v1/cases/{case['id']}/claim", headers=headers(users, "radiologist"))
+    assert claim.status_code in (200, 201), claim.text
+
+
+def test_shared_accounts_get_in_app_notifications_only(accounts):
+    users, _ = accounts
+    with dbm.session_scope() as db:
+        user = db.get(User, users["physician"][0])
+        assert user is not None
+        notify.notify(db, user, "report.critical", "Critical result", "Open the case.")
+        channels = set(db.scalars(select(Notification.channel).where(Notification.user_id == user.id)))
+    assert channels == {"in_app"}

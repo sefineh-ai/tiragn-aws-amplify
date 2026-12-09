@@ -1,0 +1,169 @@
+"""Shared demo accounts for judges: one administrator, one radiologist, one referring physician.
+
+They sign in like everyone else and see the real platform. Because several people share each
+account, nothing one person does may lock the others out: these accounts cannot change their
+password, two-factor sign-in or profile, and the administrator cannot create or suspend users,
+change platform settings or edit report templates (`guard`). An operator restores them with
+`{"ops": "demo_accounts", "password": ...}` (idempotent: it creates what is missing, resets the
+password and re-approves the radiologist).
+"""
+
+from __future__ import annotations
+
+import uuid
+from datetime import UTC, date, datetime, time
+from typing import Any
+
+from sqlalchemy import func, select
+from sqlalchemy.orm import Session
+
+from app.errors import ApiError
+from app.models import AvailabilityWindow, License, RadiologistProfile, User
+from app.services import signin_admin, storage
+
+ACCOUNTS: dict[str, dict[str, Any]] = {
+    "admin": {
+        "email": "demo-admin@tiragn.com.et",
+        "name": "Meron Alemu",
+        "role": "admin",
+        "tz": "Africa/Addis_Ababa",
+    },
+    "radiologist": {
+        "email": "demo-radiologist@tiragn.com.et",
+        "name": "Dr. Yonas Haile",
+        "role": "radiologist",
+        "tz": "Africa/Addis_Ababa",
+        "country": "ET",
+        "shift": (time(8), time(20)),
+    },
+    "physician": {
+        "email": "demo-physician@tiragn.com.et",
+        "name": "Dr. Liya Mengistu",
+        "role": "physician",
+        "tz": "Africa/Addis_Ababa",
+    },
+}
+EMAILS = frozenset(spec["email"] for spec in ACCOUNTS.values())
+
+
+def is_demo(user: User) -> bool:
+    return user.email.lower() in EMAILS
+
+
+def guard(user: User) -> None:
+    """Refuse a change that would affect the other people sharing this account."""
+    if is_demo(user):
+        raise ApiError(
+            403,
+            "shared_account",
+            "This account is shared, so this change is turned off. Create your own account to try it.",
+        )
+
+
+def _pdf(lines: list[str]) -> bytes:
+    """A one-page PDF with a few lines of Helvetica text (no dependencies)."""
+    text = (
+        "BT /F1 14 Tf 72 760 Td 20 TL "
+        + " ".join(
+            "(" + s.replace("\\", "\\\\").replace("(", "\\(").replace(")", "\\)") + ") '" for s in lines
+        )
+        + " ET"
+    )
+    objs = [
+        "<< /Type /Catalog /Pages 2 0 R >>",
+        "<< /Type /Pages /Kids [3 0 R] /Count 1 >>",
+        "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Contents 4 0 R "
+        "/Resources << /Font << /F1 5 0 R >> >> >>",
+        f"<< /Length {len(text)} >>\nstream\n{text}\nendstream",
+        "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>",
+    ]
+    out, offsets = b"%PDF-1.4\n", []
+    for i, body in enumerate(objs, 1):
+        offsets.append(len(out))
+        out += f"{i} 0 obj\n{body}\nendobj\n".encode()
+    xref = len(out)
+    out += f"xref\n0 {len(objs) + 1}\n0000000000 65535 f \n".encode()
+    out += "".join(f"{o:010d} 00000 n \n" for o in offsets).encode()
+    out += f"trailer\n<< /Size {len(objs) + 1} /Root 1 0 R >>\nstartxref\n{xref}\n%%EOF\n".encode()
+    return out
+
+
+def _document(db: Session, user: User, kind: str, title: str, lines: list[str], **fields: Any) -> None:
+    lic = db.scalars(select(License).where(License.radiologist_id == user.id, License.kind == kind)).first()
+    if lic is None:
+        lic = License(id=uuid.uuid4(), radiologist_id=user.id, kind=kind, title=title, **fields)
+        db.add(lic)
+    for k, v in fields.items():
+        setattr(lic, k, v)
+    key = lic.document_s3_key or f"licenses/{user.id}/{kind}-{lic.id}.pdf"
+    lic.document_s3_key = key
+    if storage.head(key) is None:
+        storage.put_bytes(key, _pdf(lines), "application/pdf")
+    lic.verified_at = lic.verified_at or datetime.now(UTC)
+    lic.declined_at = lic.declined_reason = None
+
+
+def _radiologist(db: Session, user: User, spec: dict[str, Any]) -> None:
+    prof = db.get(RadiologistProfile, user.id)
+    if prof is None:
+        prof = RadiologistProfile(user_id=user.id, country=spec["country"], escalation_opt_in=False)
+        db.add(prof)
+    prof.subspecialties, prof.modalities = [], []  # empty means every modality and subspecialty
+    prof.verification_status, prof.rejection_reason = "approved", None
+    prof.verified_at = prof.verified_at or datetime.now(UTC)
+    if not db.scalar(select(AvailabilityWindow.id).where(AvailabilityWindow.radiologist_id == user.id)):
+        start, end = spec["shift"]
+        for day in range(7):
+            db.add(
+                AvailabilityWindow(
+                    radiologist_id=user.id, weekday=day, start_local=start, end_local=end, timezone=spec["tz"]
+                )
+            )
+    name = spec["name"]
+    _document(
+        db,
+        user,
+        "license",
+        "Practising license",
+        ["Sample practising license", name, "Ethiopian Ministry of Health"],
+        license_number="EMOH-RAD-SAMPLE",
+        issuing_authority="Ethiopian Ministry of Health",
+        country="ET",
+        expires_on=date(2028, 12, 31),
+    )
+    _document(db, user, "cv", "Curriculum vitae", ["Sample curriculum vitae", name, "Radiologist"])
+
+
+def ensure(db: Session, password: str) -> dict[str, Any]:
+    """Create any missing demo account, reset every password, re-approve the radiologist."""
+    if len(password) < 12:  # FR-SEC-15
+        return {"error": "the password must have at least 12 characters"}
+    done = []
+    for spec in ACCOUNTS.values():
+        email = spec["email"]
+        user = db.scalars(select(User).where(func.lower(User.email) == email)).first()
+        sub = user.auth_user_id if user else signin_admin.find_user(email)
+        if sub is None:
+            sub = signin_admin.create_user(email, password, spec["name"])
+        else:
+            signin_admin.set_password(sub, password)
+            signin_admin.unban(sub)
+        if user is None:
+            user = User(
+                id=uuid.uuid4(),
+                auth_user_id=sub,
+                email=email,
+                full_name=spec["name"],
+                role=spec["role"],
+                status="active",
+                timezone=spec["tz"],
+            )
+            db.add(user)
+            db.flush()
+        user.full_name, user.status, user.timezone = spec["name"], "active", spec["tz"]
+        signin_admin.verify_email(sub)
+        if spec["role"] == "radiologist":
+            _radiologist(db, user, spec)
+        done.append(email)
+    db.flush()
+    return {"accounts": done}

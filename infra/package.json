@@ -1,0 +1,21 @@
+{
+  "name": "tiragn-infra",
+  "private": true,
+  "type": "module",
+  "description": "AWS CDK stack for everything outside the Amplify app (CLAUDE.md, docs/architecture.md)",
+  "scripts": {
+    "build:lambda": "./scripts/build-lambda.sh",
+    "synth": "cdk synth",
+    "deploy": "cdk deploy --require-approval never"
+  },
+  "devDependencies": {
+    "@types/node": "^22",
+    "aws-cdk": "^2",
+    "tsx": "^4",
+    "typescript": "^5"
+  },
+  "dependencies": {
+    "aws-cdk-lib": "^2",
+    "constructs": "^10"
+  }
+}

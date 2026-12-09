@@ -1,0 +1,27 @@
+# Secrets and local state (CLAUDE.md: no secrets in git)
+.env
+.env.*
+!.env.example
+.secrets/
+amplify.local.json
+
+# Build output
+node_modules/
+dist/
+.amplify/
+cdk.out/
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+.pytest_cache/
+.coverage
+htmlcov/
+.mypy_cache/
+.ruff_cache/
+
+# Editors / OS
+.vscode/
+.idea/
+.DS_Store
