@@ -33,7 +33,7 @@ def accounts(engine, monkeypatch):
     monkeypatch.setattr(signin_admin, "verify_email", lambda sub: calls["verify"].append(sub) or True)
     with dbm.session_scope() as db:
         out = operator.run(db, {"ops": "demo_accounts", "password": PASSWORD})
-    assert out == {"accounts": [spec["email"] for spec in demo.ACCOUNTS.values()]}
+    assert out["accounts"] == [spec["email"] for spec in demo.ACCOUNTS.values()]
     with dbm.session_scope() as db:
         users = {u.role: (u.id, u.auth_user_id, u.email) for u in db.scalars(select(User))}
     return users, calls
@@ -115,3 +115,25 @@ def test_shared_accounts_get_in_app_notifications_only(accounts):
         notify.notify(db, user, "report.critical", "Critical result", "Open the case.")
         channels = set(db.scalars(select(Notification.channel).where(Notification.user_id == user.id)))
     assert channels == {"in_app"}
+
+
+def test_two_factor_turned_on_behind_the_apps_back_is_turned_off_again(accounts, make_user, monkeypatch):
+    users, _ = accounts
+    other = make_user("physician")
+    on = {users["admin"][1], users["physician"][1], other.sub}  # two shared accounts and a real one
+    turned_off: list[str] = []
+    monkeypatch.setattr(signin_admin, "enabled", lambda: True)
+    monkeypatch.setattr(signin_admin, "two_factor_enabled", lambda sub: sub in on)
+    monkeypatch.setattr(
+        signin_admin, "turn_off_two_factor", lambda sub: turned_off.append(sub) or on.discard(sub) or True
+    )
+
+    from jobs import timers
+
+    assert timers.handler({"timer": "sweep"}, None)["demo_two_factor_reset"] == 2
+    assert set(turned_off) == {users["admin"][1], users["physician"][1]}  # the real account keeps it
+    assert "demo_two_factor_reset" not in timers.handler({"timer": "sweep"}, None)
+
+    on.add(users["radiologist"][1])
+    monkeypatch.setattr(signin_admin, "turn_off_two_factor", lambda sub: False)
+    assert timers.handler({"timer": "sweep"}, None)["demo_two_factor_reset"] == -1

@@ -60,6 +60,25 @@ def guard(user: User) -> None:
         )
 
 
+def reset_two_factor(db: Session) -> int:
+    """Turn two-factor sign-in off again on any shared account where someone turned it on.
+
+    The app hides the setting for these accounts, but the sign-in service's own route can still
+    turn it on, which would lock everyone else out. The sweep calls this every 5 minutes, so a
+    lock-out lasts minutes at most. Returns how many accounts were reset, or -1 if the sign-in
+    service could not be asked."""
+    if not signin_admin.enabled():
+        return 0
+    n = 0
+    for sub in db.scalars(select(User.auth_user_id).where(func.lower(User.email).in_(EMAILS))):
+        if signin_admin.two_factor_enabled(sub) is not True:
+            continue
+        if not signin_admin.turn_off_two_factor(sub):
+            return -1
+        n += 1
+    return n
+
+
 def _pdf(lines: list[str]) -> bytes:
     """A one-page PDF with a few lines of Helvetica text (no dependencies)."""
     text = (
@@ -166,4 +185,4 @@ def ensure(db: Session, password: str) -> dict[str, Any]:
             _radiologist(db, user, spec)
         done.append(email)
     db.flush()
-    return {"accounts": done}
+    return {"accounts": done, "two_factor_reset": reset_two_factor(db)}

@@ -145,3 +145,15 @@ def verify_email(auth_user_id: str) -> bool:
     except SigninAdminError as exc:
         log.warning("email verification failed", extra={"error": str(exc)})
         return False
+
+
+def turn_off_two_factor(auth_user_id: str) -> bool:
+    """Turn two-factor sign-in off for an account (admin `updateUser`). Used only for the shared
+    demo accounts, so that nobody can lock the others out. False if the service refused it."""
+    try:
+        _request("POST", "/update-user", {"userId": auth_user_id, "data": {"twoFactorEnabled": False}})
+    except SigninAdminError as exc:
+        log.warning("two-factor reset failed", extra={"error": str(exc)})
+        return False
+    forget(auth_user_id)
+    return True

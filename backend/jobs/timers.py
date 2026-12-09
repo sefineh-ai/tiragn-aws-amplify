@@ -22,7 +22,7 @@ from app.db import session_scope
 from app.logging import configure_logging
 from app.models import License, RadiologistProfile, User
 from app.services import cases as svc
-from app.services import licenses, notify, tour
+from app.services import demo, licenses, notify, tour
 
 configure_logging()
 log = logging.getLogger("tiragn.timers")
@@ -93,6 +93,9 @@ def handler(event: dict[str, Any], _context: Any) -> dict[str, Any]:
     else:
         with session_scope() as db:
             result = svc.sweep_timers(db)
+            reset = demo.reset_two_factor(db)
+            if reset:  # only when a shared account had two-factor turned on (or the reset failed)
+                result["demo_two_factor_reset"] = reset
     log.info(
         "timer",
         extra={
