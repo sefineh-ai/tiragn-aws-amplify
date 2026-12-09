@@ -51,7 +51,9 @@ The Gen 3 backend applies only SQL files in `frontend/migrations/` (created with
 
 ## Diagram
 
-To be drawn once Sprint 1 infrastructure is deployed.
+![Tiragn architecture](screenshots/architecture.png)
+
+The same picture is in the README. It is drawn as an image rather than a Mermaid block, because some GitHub views (such as the mobile app) cannot render Mermaid.
 
 ## Public judge tour (/tour)
 

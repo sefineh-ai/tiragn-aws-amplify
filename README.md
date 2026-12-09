@@ -1,188 +1,134 @@
 <div align="center">
 
-<img src="logo/tiragn-logo-600.png" alt="Tiragn" width="240">
+![Tiragn: our radiologists read your scan, day and night](docs/screenshots/banner.png)
 
-# Tiragn · ጥራኝ
+**[▶ Live app](https://tiragn.amplify.app)** &nbsp;·&nbsp; **[Five-minute tour, no sign-in](https://tiragn.amplify.app/tour)** &nbsp;·&nbsp; **[Try every role](#try-it-yourself)** &nbsp;·&nbsp; **[Verify a signed report](https://tiragn.amplify.app/verify/RPT-4CAB-E798-235A)**
 
-### Our radiologists read your scan, day and night.
-
-Tiragn is a teleradiology platform for Ethiopia. A clinic uploads a scan from a browser. Our verified radiologists read it, in Ethiopia during the Ethiopian day and in the United States during the Ethiopian night, and the clinic gets back a signed, tamper-evident report.
-
-**[Live app](https://tiragn.amplify.app)** · **[Take the tour, no sign-in needed](https://tiragn.amplify.app/tour)** · **[Verify a signed report](https://tiragn.amplify.app/verify/RPT-4CAB-E798-235A)**
-
-Built with AWS Amplify for the AWS "Amplify your Ideas" competition · Category **#social-good** · [MIT License](LICENSE)
+[![CI](https://github.com/sefineh-ai/tiragn-aws-amplify/actions/workflows/ci.yml/badge.svg)](https://github.com/sefineh-ai/tiragn-aws-amplify/actions/workflows/ci.yml)
+![Built on AWS Amplify](https://img.shields.io/badge/built%20on-AWS%20Amplify-FF9900)
+![Category](https://img.shields.io/badge/category-%23social--good-2e7d32)
+[![License: MIT](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
 
 </div>
 
-![Tiragn landing page](docs/screenshots/landing.png)
+## The problem
+
+**Ethiopia has one radiologist for every 350,000 people:** about 350 radiologists for 120 million people.¹ Most of them work in a few cities, and they work by day. Hospitals have CT, X-ray and MRI scanners, but too few people can read the images. A scan taken at 2 a.m. waits until morning, even when it is an emergency.
+
+## The solution
+
+**Tiragn sends the Scan, not the patient.** A clinic uploads the scan from any browser, even on a slow connection. Our verified radiologists in Ethiopia read it during the Ethiopian day. During the Ethiopian night it is still day or evening in the United States, and our radiologists there read it. The clinic gets back a signed report by SMS and email, and anyone can check that the report is genuine by scanning its QR code.
+
+The tour on the live platform shows a 2 a.m. emergency in Addis Ababa, read by our radiologist in New York and **signed 39 minutes after upload.**
+
+<sub>¹ Mekonen et al., ["Artificial Intelligence in Radiology for Ethiopia"](https://pmc.ncbi.nlm.nih.gov/articles/PMC11674759/), *Ethiopian Journal of Health Sciences*, 2024: "Ethiopia's estimated population is around 120 million, yet the radiologist-to-population ratio is alarmingly low at 1:350,000."</sub>
 
 ---
 
-## It is 2 a.m. in Addis Ababa
+## How it works
 
-A patient arrives at a hospital in Addis Ababa with chest pain. The CT scan takes ten minutes. Then everyone waits, because there is no radiologist awake to read it.
+| ① Upload | ② Read by whoever is awake | ③ Signed report |
+| :-- | :-- | :-- |
+| A physician or patient sends X-ray, CT or MRI images from a phone or PC. **Uploads resume after a dropped connection.** Images are de-identified on arrival. | The case goes to the radiologists on duty: **in Ethiopia from 08:00 to 20:00, in the United States from 20:00 to 08:00** (Addis Ababa time). One of them claims it, and **if nobody claims an emergency within 10 minutes, it escalates.** | The radiologist reads it in a diagnostic viewer and signs with their password. The physician gets **an SMS and an email**, and a PDF with a signature, a seal and a **QR code** that proves the report is genuine. |
 
-> *"Ethiopia's estimated population is around 120 million, yet the radiologist-to-population ratio is alarmingly low at 1:350,000."*
-> Mekonen et al., ["Artificial Intelligence in Radiology for Ethiopia"](https://pmc.ncbi.nlm.nih.gov/articles/PMC11674759/), *Ethiopian Journal of Health Sciences*, 2024.
+![The judge tour: a 02:00 emergency in Addis Ababa, reported in 39 minutes](docs/screenshots/tour.png)
 
-That is about 350 radiologists for the whole country, and most of them work in a few cities, during the day. The scanners are there, but too few people can read what they produce, so scans wait until morning. A patient with an emergency should not have to wait for the next day.
+## What makes it different
 
-In New York at that same moment it is 6 p.m., and our radiologists there are on shift.
-
-## What Tiragn does
-
-**Send the Scan, not the patient.** Tiragn links every scan that is waiting to a qualified radiologist who is awake, wherever they are.
-
-| | |
-| --- | --- |
-| **A clinic needs only a browser** | Physicians and patients upload X-ray, CT or MRI studies from a phone or PC. Uploads are split into parts and **resume after a dropped connection**, so they work on a slow link. |
-| **Day and night coverage is built in** | Day cases (08:00 to 20:00 Ethiopian time) go to our radiologists in Ethiopia. Night cases (20:00 to 08:00) go to our radiologists in the United States, where it is still day or evening. A 24-hour coverage bar shows administrators who is on duty each hour. |
-| **Emergencies cannot sit unread** | When a case arrives, a timer is set for that exact minute. If nobody claims an emergency case within 10 minutes (30 minutes for an urgent one), it escalates to every eligible radiologist and to the administrators. |
-| **Only verified radiologists read** | Each radiologist uploads a practising license and a CV, and an administrator checks them. An expired license closes their queue at once. Patients see a verified badge next to the name of the radiologist who reads their case. |
-| **One radiologist, one case** | Claiming a case is atomic. If ten radiologists press "Claim" at the same moment, exactly one of them gets it. Each radiologist works on one case at a time, and an abandoned claim returns the case to the queue automatically. |
-| **A report you can trust** | Signing a report requires the radiologist's password again, plus their two-factor code if it is turned on. The signed report is locked, and corrections are added as signed addenda. Its SHA-256 fingerprint is checked every time the report is shown. |
-| **Verifiable on paper** | The PDF has a handwritten-style signature, a seal, a report ID and a QR code. Anyone holding the printout can scan the code to confirm that the report is genuine and has not changed since signing. The verification page shows no patient details. |
-| **Critical results reach the doctor** | A critical finding is always sent by SMS, whatever the person's notification settings, and also by email and in the app. |
-| **Proof that it works** | The administrators' dashboard measures turnaround from upload to signed report, by priority and by the hour the case arrived. It compares night cases with day cases, which is the point of the whole platform. |
-
-## See it working in five minutes, without an account
-
-The **[judge tour](https://tiragn.amplify.app/tour)** follows one real night on the live platform: a referral sent at 02:00 in Addis Ababa and reported 39 minutes later by our radiologist in New York. These are real records, not mock-ups. The cases are rows in the production database, the images are public research CT scans served through the same access-checking image proxy, and the reports were signed by the same code that signs every report and turned into PDFs by the same job.
-
-![The tour: a 02:00 emergency in Addis Ababa, reported in 39 minutes](docs/screenshots/tour.png)
+- 🌍 **Coverage around the clock, built on time zones.** Radiologists in Ethiopia read by day and radiologists in the United States read during the Ethiopian night. A 24-hour coverage bar shows administrators which hours have someone on duty.
+- ⏱️ **Emergencies cannot wait unseen.** Each case gets its own timer in Amazon EventBridge Scheduler, set for the exact minute. An emergency nobody has claimed after 10 minutes alerts every eligible radiologist and the administrators.
+- 🔒 **Images are never exposed.** The browser never holds AWS or image-server credentials. Every image request goes through a proxy that checks this person may see this case.
+- ✍️ **Reports can be trusted.** Signing requires the radiologist's password again. A signed report is locked, corrections become signed addenda, and a SHA-256 fingerprint is checked every time the report is shown.
+- 🧾 **Paper that verifies itself.** The QR code on every PDF opens a [public verification page](https://tiragn.amplify.app/verify/RPT-4CAB-E798-235A) that shows no patient data.
+- 🩺 **Only verified radiologists.** Administrators check each radiologist's license and CV before they can see any case, and an expired license closes their queue at once.
+- 📶 **Built for slow connections.** Uploads go straight to Amazon S3 in parts, and the quick image viewer works on a phone.
+- 📊 **Impact you can measure.** The administrators' dashboard shows turnaround from upload to signed report by priority and by the hour the case arrived, and compares night cases with day cases.
 
 <table>
 <tr>
-<td width="50%"><b>Who is awake.</b> The night minute by minute, in both time zones, and the radiologists on duty. Every hour of the day is covered.<br><br><img src="docs/screenshots/tour-team.png" alt="Timeline of the night and the 24-hour coverage bar"></td>
-<td width="50%"><b>The report.</b> Signed, locked and fingerprinted. The referring physician gets an SMS and an in-app notification.<br><br><img src="docs/screenshots/tour-report.png" alt="Signed report, SMS and notifications"></td>
+<td width="50%"><b>Who is awake at 2 a.m.</b><br>The night minute by minute, in both time zones, and a 24-hour coverage bar.<br><br><img src="docs/screenshots/tour-team.png" alt="Timeline of the night and the 24-hour coverage bar"></td>
+<td width="50%"><b>The signed report</b><br>Locked and fingerprinted. The physician gets an SMS and an in-app notification.<br><br><img src="docs/screenshots/tour-report.png" alt="Signed report, SMS and notifications"></td>
 </tr>
 <tr>
-<td width="50%"><b>The signed PDF.</b> Signature, seal, report ID and a QR code that leads to the public verification page.<br><br><img src="docs/screenshots/report-pdf.png" alt="Signed PDF report with signature, seal and QR code"></td>
-<td width="50%"><b>Verification.</b> Anyone can confirm a printed report is genuine and unchanged. The page shows no patient data.<br><br><img src="docs/screenshots/verify.png" alt="Public report verification page"></td>
+<td width="50%"><b>The PDF</b><br>Signature, seal, report ID and a QR code that opens the verification page.<br><br><img src="docs/screenshots/report-pdf.png" alt="Signed PDF report with signature, seal and QR code"></td>
+<td width="50%"><b>Anyone can verify it</b><br>Genuine and unchanged since signing, with no patient data shown.<br><br><img src="docs/screenshots/verify.png" alt="Public report verification page"></td>
 </tr>
 </table>
 
-**The administrators' dashboard:** turnaround by priority against target, day against night, and by hour of submission.
+---
 
-![Administrators' dashboard](docs/screenshots/tour-dashboard.png)
+## Try it yourself
 
-## Who uses it
+**No account needed:** the **[five-minute tour](https://tiragn.amplify.app/tour)** follows one real night on the live platform, as the physician, the radiologists and the administrators see it. Its cases are real database records, with public research CT scans and reports signed by the same code that signs every report.
 
-| Role | What they do on Tiragn |
-| --- | --- |
-| **Patient** | Uploads their own scan, follows its status and downloads the signed report. |
-| **Referring physician** | Submits cases with clinical history and priority, receives reports and asks the radiologist follow-up questions. |
-| **Radiologist** (Ethiopia or the United States) | Sees the queue for their modality and subspecialty, claims a case, reads it in the OHIF diagnostic viewer, and writes and signs the report from templates. |
-| **Administrator** | Verifies licenses, watches turnaround and coverage, handles escalations, reviews the audit trail and exports the data. |
+**Every role:** sign in at **[tiragn.amplify.app](https://tiragn.amplify.app)** with one of the accounts below. The password for all three is **`Tiragn-Judge-2027`**.
 
-### Try it yourself: shared accounts
-
-Sign in at **[tiragn.amplify.app](https://tiragn.amplify.app)** with any of these. The password is the same for all three: **`Tiragn-Judge-2027`**
-
-| Role | Email | What to try |
+| Role | Email | Try this |
 | --- | --- | --- |
-| Referring physician | `demo-physician@tiragn.com.et` | Send a Scan: fill in the case, attach a DICOM study or a photo of a film (JPEG or PNG), and choose Emergency. Then watch its status change. |
-| Radiologist (Ethiopia) | `demo-radiologist@tiragn.com.et` | Open the queue, claim the case, read it in the viewer, write the report from a template and sign it with the password above. |
-| Administrator | `demo-admin@tiragn.com.et` | See the dashboard, the 24-hour coverage bar, radiologists waiting for license checks, and the audit trail. |
+| 🩺 Referring physician | `demo-physician@tiragn.com.et` | Send a Scan with a DICOM study or a photo of a film (JPEG or PNG), mark it Emergency, and watch its status change. |
+| 🔬 Radiologist (Ethiopia) | `demo-radiologist@tiragn.com.et` | Claim the case from the queue, read it in the viewer, write the report from a template and sign it with the password. |
+| 🛡️ Administrator | `demo-admin@tiragn.com.et` | Open the dashboard, the 24-hour coverage bar, the license reviews and the audit trail. |
 
-Several people share these accounts, so their password, two-factor sign-in and profile cannot be changed, and the shared administrator cannot create or suspend users or change platform settings. To try those, [create your own account](https://tiragn.amplify.app). Anyone can sign up as a patient or referring physician. Radiologists can sign up too, but they see no cases until an administrator has checked their license.
+<sub>Several people share these accounts, so their password, two-factor sign-in and profile are locked, and the shared administrator cannot create or suspend users or change platform settings. To try those, [create your own account](https://tiragn.amplify.app/sign-up).</sub>
+
+---
 
 ## How it is built
 
-Tiragn runs on **AWS Amplify** and serverless AWS services. The only always-on server is the image store, and the browser never talks to it directly.
+![Tiragn architecture: AWS Amplify, serverless AWS and an image proxy](docs/screenshots/architecture.png)
 
-```mermaid
-flowchart LR
-  subgraph Browser
-    UI["React 19 app<br/>(Amplify Hosting)"]
-    OHIF["OHIF Viewer v3"]
-  end
+**AWS Amplify** runs the app: hosting, sign-in and the managed PostgreSQL database. **Serverless AWS**, defined with the AWS CDK, does the work Amplify does not do: the API, background jobs, exact-minute timers and live updates. The only always-on server is the private image store, and only the proxy can reach it.
 
-  subgraph Amplify["AWS Amplify (Gen 3)"]
-    AUTH["Sign-in<br/>(JWT, optional TOTP)"]
-    PG[("Managed PostgreSQL")]
-  end
-
-  subgraph AWS["AWS (CDK, eu-north-1)"]
-    API["FastAPI on Lambda<br/>API Gateway HTTP API"]
-    WS["WebSocket API<br/>(live queue)"]
-    PROXY["DICOMweb proxy Lambda<br/>(per-case access check,<br/>response streaming)"]
-    S3[("S3: uploads, PDFs<br/>KMS, versioned")]
-    SQS["SQS + DLQs"]
-    JOBS["Lambda jobs:<br/>ingest · PDF · notify"]
-    SCHED["EventBridge Scheduler<br/>(escalation at the exact minute)"]
-    TIMERS["Timers Lambda<br/>(escalate · expire claims ·<br/>license check)"]
-    SES["SES email · End User Messaging SMS"]
-    ORTHANC[("Orthanc DICOMweb<br/>on EC2, private")]
-  end
-
-  UI -- "JWT" --> API
-  UI <--> WS
-  OHIF -- "JWT" --> PROXY
-  UI -- "presigned multipart upload" --> S3
-  UI --> AUTH
-  API --> PG
-  API --> SQS
-  API --> SCHED
-  SQS --> JOBS
-  JOBS --> S3
-  JOBS --> ORTHANC
-  JOBS --> SES
-  SCHED --> TIMERS
-  TIMERS --> PG
-  TIMERS --> SQS
-  PROXY --> ORTHANC
-```
+<details>
+<summary><b>Every service and why it was chosen</b></summary>
 
 | Part | Service | Why |
 | --- | --- | --- |
 | Website and hosting | **AWS Amplify Hosting** | Preview and production environments, each with its own URL. |
 | Sign-in | **Amplify Gen 3 sign-in** | Email sign-in with optional TOTP two-factor. The API verifies every token against the backend's JWKS and loads the person's role from PostgreSQL. |
-| Database | **Amplify managed PostgreSQL** | The schema is kept as SQL migrations in `frontend/migrations/` and applied by Amplify on deploy. |
-| API | **FastAPI on AWS Lambda** behind API Gateway | Business rules Amplify does not provide: atomic claims, presigned multipart uploads, per-case access checks. |
+| Database | **Amplify managed PostgreSQL** | The schema is kept as SQL migrations in `frontend/migrations/` and applied by Amplify on each deploy. |
+| API | **FastAPI on AWS Lambda** behind API Gateway | The business rules Amplify does not provide: atomic claims, presigned multipart uploads and per-case access checks. |
 | Images | **DICOMweb proxy Lambda** in front of **Orthanc on EC2** | Every image request is checked against the case before it is served. Large studies stream back through a Lambda function URL. |
-| Background work | **Amazon SQS + Lambda**, each queue with a dead-letter queue | Image import and de-identification, PDF reports (WeasyPrint in a container image), email and SMS. Every job can safely run twice. |
+| Background work | **Amazon SQS + Lambda**, with a dead-letter queue for each | Image import and de-identification, PDF reports (WeasyPrint in a container image), email and SMS. Every job can safely run twice. |
 | Exact-minute timers | **Amazon EventBridge Scheduler** | One schedule per case for escalation and claim expiry, plus a daily license check. |
 | Live updates | **API Gateway WebSocket API** | New cases and status changes reach radiologists without a page reload. |
-| Files | **Amazon S3** | Private, KMS-encrypted, versioned. Presigned links last 15 minutes at most. Raw uploads are deleted 7 days after import. |
-| Messages | **Amazon SES**, **AWS End User Messaging** | Report-ready and critical-result email and SMS. Message bodies never contain patient names. |
+| Files | **Amazon S3** | Private, KMS-encrypted and versioned. Presigned links last 15 minutes at most, and raw uploads are deleted 7 days after import. |
+| Messages | **Amazon SES** and **AWS End User Messaging** | Report-ready and critical-result email and SMS. Message bodies never contain patient names. |
 | Operations | **Amazon CloudWatch** | Structured logs, plus alarms on dead-letter queues, API errors, queue age and report fingerprint mismatches. |
 
-Every choice outside Amplify has its reason written down in [`docs/architecture.md`](docs/architecture.md).
+The reason for every choice outside Amplify is written down in [`docs/architecture.md`](docs/architecture.md).
+</details>
 
-### Security and privacy
+<details>
+<summary><b>Security and privacy</b></summary>
 
-- **Images are never exposed.** The browser holds no AWS or image-server credentials. Every image request goes through the proxy, which checks that this person may see this case, accepts only DICOMweb study paths and records refusals in the audit trail.
+- **Images are never exposed.** The proxy checks that the person may see the case, accepts only DICOMweb study paths, and records every refusal in the audit trail.
 - **De-identified on import.** Uploaded DICOM is checked and de-identified, and each case gets its own study identifiers.
-- **Least privilege.** Each Lambda has its own IAM role. Signed reports are locked by a database trigger as well as by the API.
-- **Upload limits.** Each case and each person has a size limit, so one account cannot fill the store.
-- **AI assistant with the user's own key.** Radiologists and administrators can use an AI assistant (Google, Anthropic, OpenAI or Amazon Bedrock) with their own API key. The key stays in the browser tab, is sent only to that provider, and a strict Content-Security-Policy stops the page from sending it anywhere else. The assistant never sees cases.
-- **No real patient data.** The platform shown here contains only public, de-identified research scans (LIDC-IDRI, credited in [`docs/image-credits.md`](docs/image-credits.md)).
+- **Least privilege.** Each Lambda function has its own IAM role. Signed reports are locked by a database trigger as well as by the API.
+- **Upload limits.** Each case and each person has a size limit, so no single account can fill the store.
+- **AI assistant with the user's own key.** Radiologists and administrators can use an AI assistant from Google, Anthropic, OpenAI or Amazon Bedrock with their own API key. The key stays in the browser tab and is sent only to that provider, and a strict Content-Security-Policy stops the page from sending it anywhere else. The assistant never sees cases.
+- **No real patient data.** The live platform holds only public, de-identified research scans (LIDC-IDRI, credited in [`docs/image-credits.md`](docs/image-credits.md)).
+</details>
 
-## Running costs
+<details>
+<summary><b>Quality and tests</b></summary>
 
-Tiragn is built to stay within the AWS free tier at the current volume. The serverless parts cost about **$0 a month**. The one always-on cost is the Orthanc image server (a `t4g.small` with its disk and public IP), about **$18 a month** per environment, which is covered by credits. Each resource and its cost is tracked in [`docs/costs.md`](docs/costs.md).
+- **109 backend tests** run against real PostgreSQL with the real migrations, with a coverage floor of 70% (currently about 90%). They cover concurrent claims (ten radiologists, one winner), claim expiry, escalation at the exact minute, per-case access with an audit record on refusal, resumable uploads after a dropped connection, tamper detection on signed reports, and addenda that leave the original unchanged.
+- **CI** on every push: backend lint and tests, a frontend type check, lint and build, and a CDK type check.
+- [`docs/build-log.md`](docs/build-log.md) records, by date, what we built, the problems we hit and what we learned.
+</details>
 
-## Repository
+<details>
+<summary><b>Run it yourself</b></summary>
 
-```
-frontend/   React 19 + TypeScript + Vite app, Amplify config (amplify.jsonc), SQL migrations, OHIF setup
-backend/    FastAPI API (app/), Lambda jobs (jobs/), DICOMweb proxy, tests (pytest, real PostgreSQL)
-infra/      AWS CDK stack for everything outside Amplify: Lambdas, queues, schedules, S3, Orthanc, alarms
-docs/       Architecture decisions, costs, build log, image credits, screenshots
-SRS.md      Full requirements; commits and code reference its IDs (FR-xxx, NFR-xxx, AC-xx)
-```
-
-### Run it yourself
-
-You need an AWS account, Node.js 22, Python 3.12 with [uv](https://docs.astral.sh/uv/), Docker and the AWS CLI with the Amplify Gen 3 commands. The project was built with the AWS Agent Toolkit and its `aws-amplify` skill.
+You need an AWS account, Node.js 22, Python 3.12 with [uv](https://docs.astral.sh/uv/), Docker, and the AWS CLI with the Amplify Gen 3 commands. The project was built with the AWS Agent Toolkit and its `aws-amplify` skill.
 
 ```bash
 # 1. Amplify app: hosting, sign-in, PostgreSQL and migrations
 cd frontend && npm ci
 aws amplifygen3 deploy --region eu-north-1          # add -e production for production
 
-# 2. Everything outside Amplify (API, jobs, proxy, queues, schedules, S3, Orthanc)
+# 2. Everything outside Amplify: API, jobs, proxy, queues, schedules, S3, Orthanc
 cd ../infra && npm ci
 ./scripts/build-lambda.sh
 ./scripts/cdk.sh preview deploy
@@ -192,19 +138,29 @@ cd ../backend && uv sync
 uv run pytest
 ```
 
-`infra/scripts/cdk.sh` reads the Amplify environment (sign-in URL, database relay, site URL) and passes it to the CDK stack, then the API and WebSocket URLs are set as Amplify variables for the frontend build. No secrets are kept in this repository.
+`infra/scripts/cdk.sh` reads the Amplify environment (sign-in URL, database relay and site URL) and passes it to the CDK stack. The API and WebSocket URLs are then set as Amplify variables for the frontend build. This repository contains no secrets.
 
-### Quality
+```
+frontend/   React 19 + TypeScript + Vite app, Amplify config (amplify.jsonc), SQL migrations, OHIF setup
+backend/    FastAPI API (app/), Lambda jobs (jobs/), DICOMweb proxy, tests (pytest, real PostgreSQL)
+infra/      AWS CDK stack for everything outside Amplify
+docs/       Architecture decisions, costs, build log, image credits, screenshots
+SRS.md      Full requirements; code and commits reference their IDs (FR-xxx, NFR-xxx, AC-xx)
+```
+</details>
 
-- **108 backend tests** run against real PostgreSQL with the real migrations. They cover concurrent claims (ten radiologists, one winner), claim expiry, escalation at the exact minute, per-case access with an audit record on refusal, resumable uploads after a dropped connection, tamper detection on signed reports, and addenda that leave the original unchanged.
-- The frontend is type-checked (`tsc -b`) and linted (`oxlint`).
-- [`docs/build-log.md`](docs/build-log.md) records, by date, what was built, the problems we hit and what we learned.
+## What it costs to run
+
+The serverless parts stay within the AWS free tier at current volume: about **$0 a month**. The one always-on cost is the private image server (an EC2 `t4g.small` with its disk and public IP), about **$18 a month** per environment, which is covered by credits. Every resource and its cost is tracked in [`docs/costs.md`](docs/costs.md).
 
 ## Credits
 
-- Chest CT scans: [LIDC-IDRI](https://www.cancerimagingarchive.net/collection/lidc-idri/), The Cancer Imaging Archive, CC BY 3.0. Tour reports are computed from the expert readers' nodule outlines in that dataset, not written by hand.
-- Viewer: [OHIF Viewer v3](https://ohif.org). Image store: [Orthanc](https://www.orthanc-server.com). Signature font: Great Vibes (SIL Open Font License).
+Chest CT scans from [LIDC-IDRI](https://www.cancerimagingarchive.net/collection/lidc-idri/) (The Cancer Imaging Archive, CC BY 3.0); the tour reports are computed from the expert readers' nodule outlines in that dataset. Viewer: [OHIF Viewer v3](https://ohif.org). Image store: [Orthanc](https://www.orthanc-server.com). Signature font: Great Vibes (SIL Open Font License).
 
-## License
+---
 
-[MIT](LICENSE). Contact: sefinehtesfa@gmail.com
+<div align="center">
+
+Built for the AWS **Amplify your Ideas** competition · **#social-good** · [MIT License](LICENSE) · sefinehtesfa@gmail.com
+
+</div>
