@@ -61,13 +61,13 @@ The tour on the live platform shows a 2 a.m. emergency in Addis Ababa, read by o
 
 **No account needed:** the **[five-minute tour](https://tiragn.amplify.app/tour)** follows one real night on the live platform, as the physician, the radiologists and the administrators see it. Its cases are real database records, with public research CT scans and reports signed by the same code that signs every report.
 
-**Every role:** sign in at **[tiragn.amplify.app](https://tiragn.amplify.app)** with one of the accounts below. The password for all three is **`Tiragn-Judge-2027`**.
+**Every role:** sign in at **[tiragn.amplify.app/sign-in](https://tiragn.amplify.app/sign-in)** with one of these accounts.
 
-| Role | Email | Try this |
-| --- | --- | --- |
-| 🩺 Referring physician | `demo-physician@tiragn.com.et` | Send a Scan with a DICOM study or a photo of a film (JPEG or PNG), mark it Emergency, and watch its status change. |
-| 🔬 Radiologist (Ethiopia) | `demo-radiologist@tiragn.com.et` | Claim the case from the queue, read it in the viewer, write the report from a template and sign it with the password. |
-| 🛡️ Administrator | `demo-admin@tiragn.com.et` | Open the dashboard, the 24-hour coverage bar, the license reviews and the audit trail. |
+| Role | Email | Password | Try this |
+| --- | --- | --- | --- |
+| 🩺 Referring physician | `demo-physician@tiragn.com.et` | `Tiragn-Judge-2027` | Send a Scan with a DICOM study or a photo of a film (JPEG or PNG), mark it Emergency, and watch its status change. |
+| 🔬 Radiologist (Ethiopia) | `demo-radiologist@tiragn.com.et` | `Tiragn-Judge-2027` | Claim the case from the queue, read it in the viewer, write the report from a template and sign it with the password. |
+| 🛡️ Administrator | `demo-admin@tiragn.com.et` | `Tiragn-Judge-2027` | Open the dashboard, the 24-hour coverage bar, the license reviews and the audit trail. |
 
 <sub>Several people share these accounts, so their password, two-factor sign-in and profile are locked, and the shared administrator cannot create or suspend users or change platform settings. To try those, [create your own account](https://tiragn.amplify.app/sign-up).</sub>
 
