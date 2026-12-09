@@ -8,7 +8,7 @@ import { Link } from 'react-router'
 import { CasesPerDay, CoverageBar, DayNight, HourlyTurnaround, PriorityTurnaround } from '../components/Charts'
 import { Logo } from '../components/Logo'
 import { VerifiedBadge } from '../components/VerifiedBadge'
-import { ErrorBox, Loading, useLoad } from '../components/ui'
+import { ErrorBox, Loading, PriorityBadge, useLoad } from '../components/ui'
 import { get } from '../lib/api'
 import { fmtMinutes, fmtTime } from '../lib/format'
 import { SiteFooter } from './Legal'
@@ -56,7 +56,6 @@ const STEP_LABEL: Record<string, string> = {
   reported: 'Report signed and sent',
 }
 const SECTION_ORDER = ['technique', 'comparison', 'findings', 'impression']
-const PRIORITY: Record<string, string> = { emergency: 'Emergency', urgent: 'Urgent', routine: 'Routine' }
 const clock = (iso: string | null | undefined, tz: string) => fmtTime(iso, tz, { dateStyle: undefined, timeStyle: 'short' })
 const day = (iso: string | null | undefined, tz: string) => fmtTime(iso, tz, { dateStyle: undefined, timeStyle: undefined, weekday: 'short', day: 'numeric', month: 'short' })
 const place = (tz: string) => (tz === ADDIS ? 'Addis Ababa' : tz.split('/').pop()?.replace(/_/g, ' ') ?? tz)
@@ -154,7 +153,7 @@ function Story({ data, c, active }: { data: TourData; c: Story; active: string }
               <div><span className="tour-clock-city">{place(radTz)}</span><strong>{clock(c.submitted_at, radTz)}</strong><span className="tour-clock-note">Our radiologist is on duty</span></div>
             </div>
             <div className="tour-clock-case">
-              <span className={`badge prio-${c.priority}`}>{PRIORITY[c.priority]}</span>
+              <PriorityBadge p={c.priority} />
               <span>{c.case_number} · {c.modality} {c.body_part} · {slices} slices</span>
             </div>
           </div>
@@ -180,13 +179,13 @@ function Story({ data, c, active }: { data: TourData; c: Story; active: string }
       <Chapter id="referral" n={1} who="Referring physician" title="A referral at 2 a.m.">
         <p className="tour-intro">
           {c.submitter?.name}, a referring physician in Addis Ababa, sends a chest CT for a patient who arrived during the night,
-          marked <span className="badge prio-emergency">Emergency</span>. That sets a {fmtMinutes(target)} target.
+          marked <PriorityBadge p="emergency" />. That sets a {fmtMinutes(target)} target.
         </p>
         <div className="tour-referral">
           <div className="tour-referral-head">
             <span className="tour-avatar" aria-hidden="true">{initials(c.submitter?.name)}</span>
             <div><strong>{c.submitter?.name}</strong><span>Referring physician · Addis Ababa</span></div>
-            <span className="badge prio-emergency">Emergency</span>
+            <PriorityBadge p="emergency" />
           </div>
           <dl className="tour-dl">
             <dt>Case</dt><dd>{c.case_number} · {c.modality} {c.body_part}</dd>
@@ -315,7 +314,7 @@ function Story({ data, c, active }: { data: TourData; c: Story; active: string }
                 <header>
                   <span className={`tour-shift ${r.night ? 'night' : 'day'}`}>{r.night ? IconMoon : IconSun}{r.night ? 'Night' : 'Day'}</span>
                   <span className="muted small">{day(r.submitted_at, ADDIS)} · {clock(r.submitted_at, ADDIS)}</span>
-                  <span className={`badge prio-${r.priority}`}>{PRIORITY[r.priority]}</span>
+                  <PriorityBadge p={r.priority} />
                 </header>
                 <p className="tour-case-imp">{r.impression}</p>
                 <div className="tour-case-foot">
@@ -421,7 +420,7 @@ function WaitingChapter({ w }: { w: Summary }) {
       </p>
       <div className="tour-card tour-queue-item">
         <div className="row between wrap">
-          <span><span className={`badge prio-${w.priority}`}>{PRIORITY[w.priority]}</span> <strong>{w.case_number}</strong> · {w.modality} {w.body_part}</span>
+          <span><PriorityBadge p={w.priority} /> <strong>{w.case_number}</strong> · {w.modality} {w.body_part}</span>
           <span className="badge new">Not opened yet</span>
         </div>
         <p className="tour-q">{w.clinical_history} <span className="muted">{w.clinical_question}</span></p>

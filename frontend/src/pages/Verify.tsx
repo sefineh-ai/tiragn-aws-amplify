@@ -5,7 +5,7 @@
 import { useEffect } from 'react'
 import { Link, useParams } from 'react-router'
 import { Logo } from '../components/Logo'
-import { ErrorBox, Loading, useLoad } from '../components/ui'
+import { ErrorBox, IconAlert, IconCheck, Loading, useLoad } from '../components/ui'
 import { ApiError, get } from '../lib/api'
 import { fmtTime } from '../lib/format'
 import { SiteFooter } from './Legal'
@@ -36,7 +36,7 @@ export function Verify() {
         <h1>{code.toUpperCase()}</h1>
         {notFound ? (
           <div className="verify-card bad">
-            <span className="verify-mark" aria-hidden="true">!</span>
+            <span className="verify-mark" aria-hidden="true"><IconAlert size={22} /></span>
             <div><strong>No signed report has this ID</strong><p>Check the ID printed on the report. If it still does not match, the document did not come from Tiragn.</p></div>
           </div>
         ) : error ? <ErrorBox error={error} retry={reload} />
@@ -44,7 +44,7 @@ export function Verify() {
           : (
             <>
               <div className={`verify-card ${data.valid ? 'ok' : 'bad'}`}>
-                <span className="verify-mark" aria-hidden="true">{data.valid ? '✓' : '!'}</span>
+                <span className="verify-mark" aria-hidden="true">{data.valid ? <IconCheck size={22} /> : <IconAlert size={22} />}</span>
                 <div>
                   <strong>{data.valid ? 'Genuine report, unchanged since signing' : 'This report does not match its signature'}</strong>
                   <p>{data.valid

@@ -5,6 +5,7 @@
  * blue #257de0 = Ethiopia / day, orange #f47230 = United States / night. Orange is under 3:1
  * on white, so values are always labelled or available in the table view.
  */
+import { IconAlert, IconCheck } from './ui'
 import { useState, type ReactNode } from 'react'
 import { fmtMinutes } from '../lib/format'
 
@@ -143,7 +144,7 @@ export function PriorityTurnaround({ data, targets }: {
               </svg>
               <span className="hbar-value">
                 {fmtMinutes(r.median_minutes)}
-                {r.median_minutes != null && <span className={`status ${met ? 'good' : 'bad'}`}>{met ? '✓ within target' : '! over target'}</span>}
+                {r.median_minutes != null && <span className={`status ${met ? 'good' : 'bad'}`}>{met ? <><IconCheck size={12} /> within target</> : <><IconAlert size={12} /> over target</>}</span>}
               </span>
             </div>
           )

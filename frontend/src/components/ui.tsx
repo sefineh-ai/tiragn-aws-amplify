@@ -1,8 +1,29 @@
 import { useEffect, useState, type ReactNode } from 'react'
 import { STATUS_LABEL } from '../lib/format'
 
+const iconProps = { fill: 'none', stroke: 'currentColor', strokeWidth: 2.2, strokeLinecap: 'round' as const, strokeLinejoin: 'round' as const, 'aria-hidden': true }
+
+/** Warning triangle, drawn as a line icon so it matches the rest of the interface. */
+export function IconAlert({ size = 14 }: { size?: number }) {
+  return <svg {...iconProps} width={size} height={size} viewBox="0 0 24 24" className="ico"><path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z" /><path d="M12 9v4M12 17h.01" /></svg>
+}
+
+/** Check mark line icon. */
+export function IconCheck({ size = 14 }: { size?: number }) {
+  return <svg {...iconProps} width={size} height={size} viewBox="0 0 24 24" className="ico"><path d="M20 6 9 17l-5-5" /></svg>
+}
+
+/** Close / remove line icon. */
+export function IconClose({ size = 14 }: { size?: number }) {
+  return <svg {...iconProps} width={size} height={size} viewBox="0 0 24 24" className="ico"><path d="M18 6 6 18M6 6l12 12" /></svg>
+}
+
+function IconClock({ size = 14 }: { size?: number }) {
+  return <svg {...iconProps} width={size} height={size} viewBox="0 0 24 24" className="ico"><circle cx="12" cy="12" r="9" /><path d="M12 7v5l3 2" /></svg>
+}
+
 export function PriorityBadge({ p }: { p: string }) {
-  const icon = p === 'emergency' ? '⚠ ' : p === 'urgent' ? '! ' : ''
+  const icon = p === 'emergency' ? <IconAlert size={12} /> : p === 'urgent' ? <IconClock size={12} /> : null
   return <span className={`badge prio-${p}`}>{icon}{p[0].toUpperCase() + p.slice(1)}</span>
 }
 
@@ -53,7 +74,7 @@ export function Modal({ title, onClose, children }: { title: string; onClose: ()
   return (
     <div className="modal-backdrop" onClick={onClose}>
       <div className="modal" role="dialog" aria-modal aria-label={title} onClick={(e) => e.stopPropagation()}>
-        <header><h2>{title}</h2><button className="link" onClick={onClose} aria-label="Close">✕</button></header>
+        <header><h2>{title}</h2><button className="link" onClick={onClose} aria-label="Close"><IconClose size={18} /></button></header>
         {children}
       </div>
     </div>

@@ -5,6 +5,7 @@
  * this page's memory: it is not saved in Tiragn's database or in the browser, and it is gone on
  * New chat, reload or sign-out.
  */
+import { IconClose } from '../components/ui'
 import { useEffect, useLayoutEffect, useRef, useState, type ClipboardEvent, type DragEvent, type FormEvent, type KeyboardEvent } from 'react'
 import { useMe } from '../auth/AuthProvider'
 import { describeError, streamReply, type ChatImage, type ChatTurn } from '../lib/ai/chat'
@@ -242,7 +243,7 @@ export function Assistant() {
               <div className="ai-attach">{images.map((img, i) => (
                 <span key={i} className="ai-thumb">
                   <img src={`data:${img.mediaType};base64,${img.data}`} alt={img.name} />
-                  <button type="button" aria-label={`Remove ${img.name}`} onClick={() => setImages(images.filter((_, j) => j !== i))}>×</button>
+                  <button type="button" aria-label={`Remove ${img.name}`} onClick={() => setImages(images.filter((_, j) => j !== i))}><IconClose size={12} /></button>
                 </span>
               ))}</div>
             )}

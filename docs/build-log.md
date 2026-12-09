@@ -362,3 +362,7 @@ A review of the day's work against the code paths it touches found nine defects,
 - **Problem found (shared accounts):** the app hides two-factor for shared accounts, but the sign-in service's own routes still let anyone turn it on and lock the others out. Reproduced on preview: enable, confirm with a computed TOTP code, and sign-in then asked for a code nobody else had.
 - **Fix:** the 5-minute sweep asks the sign-in service whether any shared account has two-factor on, and turns it off with the admin `updateUser` route (`twoFactorEnabled: false`). Verified on preview: locked, sweep reported `demo_two_factor_reset: 1`, sign-in worked again without a code.
 - **Lesson:** our database role cannot change the sign-in tables in the `auth` schema (permission denied), and `information_schema` hides what a role cannot use, so a lookup there silently finds nothing. Go through the sign-in admin API, and look in `pg_catalog` when checking what exists.
+
+### 2026-12-09 — Icons: no emoji, no typed symbols
+- The README used emoji as icons, and the app used typed symbols (⚠, !, ✓, ✕, ×) for badges, close buttons and status labels. Both look unfinished. The README now uses plain bold lead-ins. The app uses one small set of line icons (`IconAlert`, `IconCheck`, `IconClose` in `components/ui.tsx`), drawn like the rest of its icons, and the tour now uses the shared priority badge.
+- Problem hit: `.chart svg { width: 100% }` stretched an icon inside a dashboard label to the full chart width. Icons inside charts now have a fixed size.

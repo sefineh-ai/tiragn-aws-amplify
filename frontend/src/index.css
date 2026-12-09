@@ -134,7 +134,7 @@ th { font-size: 0.8rem; color: var(--text-2); font-weight: 600; }
 .steps li { margin-bottom: 0.75rem; }
 
 /* badges */
-.badge { display: inline-block; padding: 0.1rem 0.55rem; border-radius: 999px; font-size: 0.8rem; font-weight: 600; background: #eef0f3; color: var(--text); white-space: nowrap; }
+.badge { display: inline-flex; align-items: center; gap: 0.3rem; padding: 0.1rem 0.55rem; border-radius: 999px; font-size: 0.8rem; font-weight: 600; background: #eef0f3; color: var(--text); white-space: nowrap; }
 .prio-emergency.badge { background: #fdeeee; color: var(--bad); }
 .prio-urgent.badge { background: #fff3dd; color: var(--warn); }
 .prio-routine.badge { background: #eef0f3; color: var(--text-2); }
@@ -145,7 +145,7 @@ th { font-size: 0.8rem; color: var(--text-2); font-weight: 600; }
 .badge.on { background: #e7f5ec; color: var(--good); }
 .badge.off { background: #eef0f3; color: var(--text-2); }
 .badge.verified { background: #e7f5ec; color: var(--good); margin-left: 0.4rem; }
-.status { font-size: 0.75rem; margin-left: 0.4rem; font-weight: 600; }
+.status { display: inline-flex; align-items: center; gap: 0.25rem; font-size: 0.75rem; margin-left: 0.4rem; font-weight: 600; }
 .status.good { color: var(--good); }
 .status.bad { color: var(--bad); }
 
@@ -172,7 +172,8 @@ th { font-size: 0.8rem; color: var(--text-2); font-weight: 600; }
 .thread p { margin: 0.2rem 0 0; white-space: pre-wrap; }
 .report h4 { color: var(--text-2); text-transform: uppercase; font-size: 0.78rem; letter-spacing: 0.04em; }
 .report.critical { border: 2px solid var(--bad); }
-.critical-banner { background: var(--bad); color: #fff; padding: 0.6rem 0.8rem; border-radius: 8px; font-weight: 600; }
+.critical-banner { display: flex; align-items: center; gap: 0.5rem; background: var(--bad); color: #fff; padding: 0.6rem 0.8rem; border-radius: 8px; font-weight: 600; }
+.ico { flex: none; vertical-align: -0.12em; }
 .addendum { border-top: 1px dashed var(--line); margin-top: 1rem; padding-top: 0.5rem; }
 .critical-toggle { background: #fdeeee; padding: 0.6rem; border-radius: 8px; }
 
@@ -215,6 +216,7 @@ th { font-size: 0.8rem; color: var(--text-2); font-weight: 600; }
 .chart-head p { margin: 0.1rem 0 0.5rem; }
 .chart-box { position: relative; }
 .chart svg { width: 100%; height: auto; display: block; }
+.chart svg.ico, .hbar-value svg.ico { width: 12px; height: 12px; display: inline-block; }
 .chart .tick { font-size: 11px; fill: #666; font-variant-numeric: tabular-nums; }
 .legend { list-style: none; display: flex; flex-wrap: wrap; gap: 0.4rem 1rem; padding: 0; margin: 0 0 0.5rem; font-size: 0.85rem; color: var(--text); }
 .legend li { display: flex; align-items: center; gap: 0.35rem; }

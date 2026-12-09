@@ -5,7 +5,7 @@ import { Link, useParams } from 'react-router'
 import { useMe } from '../auth/AuthProvider'
 import { Messages } from '../components/Messages'
 import { Uploader } from '../components/Uploader'
-import { ErrorBox, Loading, PriorityBadge, StatusBadge, useLoad } from '../components/ui'
+import { ErrorBox, IconAlert, Loading, PriorityBadge, StatusBadge, useLoad } from '../components/ui'
 import { ApiError, get, post } from '../lib/api'
 import { fmtBytes, fmtTime } from '../lib/format'
 import { subscribe } from '../lib/realtime'
@@ -125,7 +125,7 @@ export function ReportView({ report, tz }: { report: Report; tz: string }) {
         <h2>Radiology report</h2>
         <button className="primary" onClick={() => open()}>Download PDF</button>
       </div>
-      {report.critical_finding && <p className="critical-banner" role="alert">⚠ Critical finding: please act on this report now.</p>}
+      {report.critical_finding && <p className="critical-banner" role="alert"><IconAlert size={16} /> Critical finding: please act on this report now.</p>}
       {report.radiologist && (
         <p className="small">Signed by <strong>{report.radiologist.name}</strong>
           {report.radiologist.verified && <VerifiedBadge />}

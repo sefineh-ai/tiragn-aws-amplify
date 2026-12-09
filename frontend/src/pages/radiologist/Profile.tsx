@@ -1,7 +1,7 @@
 /** FR-VER-01/02, FR-SHF-01..03: profile, license, weekly schedule, unavailable dates, "available now". */
 import { useEffect, useState, type FormEvent } from 'react'
 import { useAuth, useMe } from '../../auth/AuthProvider'
-import { ErrorBox, useLoad } from '../../components/ui'
+import { ErrorBox, IconClose, useLoad } from '../../components/ui'
 import { ApiError, get, post, put } from '../../lib/api'
 import { browserTz } from '../../lib/format'
 import { MODALITIES, MODALITY_LABEL, SUBSPECIALTIES } from '../../lib/types'
@@ -204,7 +204,7 @@ function Schedule() {
             <td><select value={w.weekday} onChange={(e) => win(i, { weekday: +e.target.value })}>{DAYS.map((d, n) => <option key={d} value={n}>{d}</option>)}</select></td>
             <td><input type="time" value={w.start_local} onChange={(e) => win(i, { start_local: e.target.value })} /></td>
             <td><input type="time" value={w.end_local} onChange={(e) => win(i, { end_local: e.target.value })} /></td>
-            <td><button className="link danger" onClick={() => setA({ ...a, windows: a.windows.filter((_, j) => j !== i) })} aria-label="Remove">✕</button></td>
+            <td><button className="link danger" onClick={() => setA({ ...a, windows: a.windows.filter((_, j) => j !== i) })} aria-label="Remove"><IconClose size={16} /></button></td>
           </tr>
         ))}</tbody>
       </table>
@@ -217,7 +217,7 @@ function Schedule() {
         <div className="row" key={i}>
           <input type="date" value={u.date_from} onChange={(e) => setA({ ...a, unavailable: a.unavailable.map((x, j) => (j === i ? { ...x, date_from: e.target.value } : x)) })} aria-label="From" />
           <input type="date" value={u.date_to} onChange={(e) => setA({ ...a, unavailable: a.unavailable.map((x, j) => (j === i ? { ...x, date_to: e.target.value } : x)) })} aria-label="To" />
-          <button className="link danger" onClick={() => setA({ ...a, unavailable: a.unavailable.filter((_, j) => j !== i) })} aria-label="Remove">✕</button>
+          <button className="link danger" onClick={() => setA({ ...a, unavailable: a.unavailable.filter((_, j) => j !== i) })} aria-label="Remove"><IconClose size={16} /></button>
         </div>
       ))}
       <button onClick={() => { const d = new Date().toISOString().slice(0, 10); setA({ ...a, unavailable: [...a.unavailable, { date_from: d, date_to: d }] }) }}>Add dates</button>

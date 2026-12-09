@@ -2,7 +2,7 @@
 
 ![Tiragn: our radiologists read your scan, day and night](docs/screenshots/banner.png)
 
-**[▶ Live app](https://tiragn.amplify.app)** &nbsp;·&nbsp; **[Five-minute tour, no sign-in](https://tiragn.amplify.app/tour)** &nbsp;·&nbsp; **[Try every role](#try-it-yourself)** &nbsp;·&nbsp; **[Verify a signed report](https://tiragn.amplify.app/verify/RPT-4CAB-E798-235A)**
+**[Live app](https://tiragn.amplify.app)** &nbsp;·&nbsp; **[Five-minute tour, no sign-in](https://tiragn.amplify.app/tour)** &nbsp;·&nbsp; **[Try every role](#try-it-yourself)** &nbsp;·&nbsp; **[Verify a signed report](https://tiragn.amplify.app/verify/RPT-4CAB-E798-235A)**
 
 [![CI](https://github.com/sefineh-ai/tiragn-aws-amplify/actions/workflows/ci.yml/badge.svg)](https://github.com/sefineh-ai/tiragn-aws-amplify/actions/workflows/ci.yml)
 ![Built on AWS Amplify](https://img.shields.io/badge/built%20on-AWS%20Amplify-FF9900)
@@ -27,7 +27,7 @@ The tour on the live platform shows a 2 a.m. emergency in Addis Ababa, read by o
 
 ## How it works
 
-| ① Upload | ② Read by whoever is awake | ③ Signed report |
+| 1. Upload | 2. Read by whoever is awake | 3. Signed report |
 | :-- | :-- | :-- |
 | A physician or patient sends X-ray, CT or MRI images from a phone or PC. **Uploads resume after a dropped connection.** Images are de-identified on arrival. | The case goes to the radiologists on duty: **in Ethiopia from 08:00 to 20:00, in the United States from 20:00 to 08:00** (Addis Ababa time). One of them claims it, and **if nobody claims an emergency within 10 minutes, it escalates.** | The radiologist reads it in a diagnostic viewer and signs with their password. The physician gets **an SMS and an email**, and a PDF with a signature, a seal and a **QR code** that proves the report is genuine. |
 
@@ -35,14 +35,14 @@ The tour on the live platform shows a 2 a.m. emergency in Addis Ababa, read by o
 
 ## What makes it different
 
-- 🌍 **Coverage around the clock, built on time zones.** Radiologists in Ethiopia read by day and radiologists in the United States read during the Ethiopian night. A 24-hour coverage bar shows administrators which hours have someone on duty.
-- ⏱️ **Emergencies cannot wait unseen.** Each case gets its own timer in Amazon EventBridge Scheduler, set for the exact minute. An emergency nobody has claimed after 10 minutes alerts every eligible radiologist and the administrators.
-- 🔒 **Images are never exposed.** The browser never holds AWS or image-server credentials. Every image request goes through a proxy that checks this person may see this case.
-- ✍️ **Reports can be trusted.** Signing requires the radiologist's password again. A signed report is locked, corrections become signed addenda, and a SHA-256 fingerprint is checked every time the report is shown.
-- 🧾 **Paper that verifies itself.** The QR code on every PDF opens a [public verification page](https://tiragn.amplify.app/verify/RPT-4CAB-E798-235A) that shows no patient data.
-- 🩺 **Only verified radiologists.** Administrators check each radiologist's license and CV before they can see any case, and an expired license closes their queue at once.
-- 📶 **Built for slow connections.** Uploads go straight to Amazon S3 in parts, and the quick image viewer works on a phone.
-- 📊 **Impact you can measure.** The administrators' dashboard shows turnaround from upload to signed report by priority and by the hour the case arrived, and compares night cases with day cases.
+- **Coverage around the clock, built on time zones.** Radiologists in Ethiopia read by day and radiologists in the United States read during the Ethiopian night. A 24-hour coverage bar shows administrators which hours have someone on duty.
+- **Emergencies cannot wait unseen.** Each case gets its own timer in Amazon EventBridge Scheduler, set for the exact minute. An emergency nobody has claimed after 10 minutes alerts every eligible radiologist and the administrators.
+- **Images are never exposed.** The browser never holds AWS or image-server credentials. Every image request goes through a proxy that checks this person may see this case.
+- **Reports can be trusted.** Signing requires the radiologist's password again. A signed report is locked, corrections become signed addenda, and a SHA-256 fingerprint is checked every time the report is shown.
+- **Paper that verifies itself.** The QR code on every PDF opens a [public verification page](https://tiragn.amplify.app/verify/RPT-4CAB-E798-235A) that shows no patient data.
+- **Only verified radiologists.** Administrators check each radiologist's license and CV before they can see any case, and an expired license closes their queue at once.
+- **Built for slow connections.** Uploads go straight to Amazon S3 in parts, and the quick image viewer works on a phone.
+- **Impact you can measure.** The administrators' dashboard shows turnaround from upload to signed report by priority and by the hour the case arrived, and compares night cases with day cases.
 
 <table>
 <tr>
@@ -65,9 +65,9 @@ The tour on the live platform shows a 2 a.m. emergency in Addis Ababa, read by o
 
 | Role | Email | Password | Try this |
 | --- | --- | --- | --- |
-| 🩺 Referring physician | `demo-physician@tiragn.com.et` | `Tiragn-Judge-2027` | Send a Scan with a DICOM study or a photo of a film (JPEG or PNG), mark it Emergency, and watch its status change. |
-| 🔬 Radiologist (Ethiopia) | `demo-radiologist@tiragn.com.et` | `Tiragn-Judge-2027` | Claim the case from the queue, read it in the viewer, write the report from a template and sign it with the password. |
-| 🛡️ Administrator | `demo-admin@tiragn.com.et` | `Tiragn-Judge-2027` | Open the dashboard, the 24-hour coverage bar, the license reviews and the audit trail. |
+| Referring physician | `demo-physician@tiragn.com.et` | `Tiragn-Judge-2027` | Send a Scan with a DICOM study or a photo of a film (JPEG or PNG), mark it Emergency, and watch its status change. |
+| Radiologist (Ethiopia) | `demo-radiologist@tiragn.com.et` | `Tiragn-Judge-2027` | Claim the case from the queue, read it in the viewer, write the report from a template and sign it with the password. |
+| Administrator | `demo-admin@tiragn.com.et` | `Tiragn-Judge-2027` | Open the dashboard, the 24-hour coverage bar, the license reviews and the audit trail. |
 
 <sub>Several people share these accounts, so their password, two-factor sign-in and profile are locked, and the shared administrator cannot create or suspend users or change platform settings. To try those, [create your own account](https://tiragn.amplify.app/sign-up).</sub>
 
