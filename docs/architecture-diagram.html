@@ -1,0 +1,92 @@
+<!-- Source of docs/screenshots/architecture.png. To update the image: open this file in a browser at 1600 px wide with 1.5x device scale, take a full-page screenshot and save it over the PNG. -->
+<!doctype html><html><head><meta charset="utf-8"><style>
+*{box-sizing:border-box;margin:0;padding:0}
+body{width:1600px;background:#fff;font-family:"Inter","DM Sans","Segoe UI",Arial,sans-serif;color:#0f2530;padding:44px 48px 40px}
+h1{font-size:32px;font-weight:700;color:#003d4f;margin-bottom:6px;letter-spacing:-.01em}
+.sub{font-size:17px;color:#55707b;margin-bottom:28px}
+.grid{display:grid;grid-template-columns:262px 44px 1fr 44px 318px;align-items:stretch}
+.col{display:flex;flex-direction:column;gap:16px}
+.zone{border-radius:16px;padding:16px;border:2px solid}
+.zone h2{font-size:13.5px;letter-spacing:.12em;text-transform:uppercase;margin-bottom:12px;font-weight:700}
+.users{background:#f3f7f9;border-color:#d4e1e7}.users h2{color:#003d4f}
+.amp{background:#fff4ec;border-color:#f3b98f}.amp h2{color:#c2531a}
+.aws{background:#eef5fb;border-color:#a9c8e3}.aws h2{color:#1f5f93}
+.img{background:#f2f8f1;border-color:#b5d6ae}.img h2{color:#2e6b26}
+.ops{background:#f6f3fb;border-color:#cbbfe3}.ops h2{color:#5a3f8f}
+.box{background:#fff;border-radius:10px;padding:10px 12px;border:1px solid #d6e0e5;box-shadow:0 1px 2px rgba(0,0,0,.04)}
+.stack{display:flex;flex-direction:column;gap:10px}
+.box b{display:block;font-size:15.5px;margin-bottom:3px;font-weight:700}
+.box span{display:block;font-size:13.2px;color:#4f6a75;line-height:1.36}
+.box i{font-style:normal;font-size:11px;font-weight:700;letter-spacing:.06em;color:#1f5f93;background:#e3eef8;border-radius:5px;padding:1px 6px;margin-left:6px;vertical-align:2px}
+.amp .box i{color:#c2531a;background:#fde6d6}.img .box i{color:#2e6b26;background:#dff0db}.ops .box i{color:#5a3f8f;background:#ebe4f7}
+.person{display:flex;gap:11px;align-items:center}
+.dot{width:38px;height:38px;border-radius:50%;flex:none;display:grid;place-items:center;color:#fff;font-weight:700;font-size:12.5px}
+.arrow{display:flex;flex-direction:column;justify-content:space-around;align-items:center;padding:60px 0}
+.arrow div{font-size:28px;color:#7d98a3}
+.g2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.g3{display:grid;grid-template-columns:1fr 1fr 1fr;gap:10px}
+.flow{margin-top:22px;background:#003d4f;color:#fff;border-radius:14px;padding:15px 22px;font-size:15px;display:flex;gap:11px;align-items:center;flex-wrap:wrap;line-height:1.5}
+.flow b{color:#ffb37a}
+.flow .s{opacity:.55}
+.foot{margin-top:14px;font-size:12.5px;color:#55707b}
+.foot strong{color:#003d4f}
+</style></head><body>
+<h1>How Tiragn is built</h1>
+<div class="sub">AWS Amplify runs the app, sign-in and database. 20 more AWS services do the work Amplify does not. The browser never touches images or AWS credentials.</div>
+<div class="grid">
+ <div class="col">
+  <div class="zone users" style="flex:1"><h2>People</h2>
+   <div class="stack">
+   <div class="box person"><div class="dot" style="background:#5b7a86">MD</div><div><b>Physician or patient</b><span>Uploads from a phone or PC; reads the report in Amharic or English</span></div></div>
+   <div class="box person"><div class="dot" style="background:#2680dc">ET</div><div><b>Radiologist, Ethiopia</b><span>Reads day cases, 08:00 to 20:00 Addis Ababa</span></div></div>
+   <div class="box person"><div class="dot" style="background:#f07730">US</div><div><b>Radiologist, United States</b><span>Reads night cases, 20:00 to 08:00 Addis Ababa</span></div></div>
+   <div class="box person"><div class="dot" style="background:#003d4f">AD</div><div><b>Administrator</b><span>Verifies licenses, watches turnaround and coverage</span></div></div>
+   <div class="box person"><div class="dot" style="background:#2e6b26">QR</div><div><b>Anyone with the PDF</b><span>Scans the QR code to check the report, with no account</span></div></div>
+   </div>
+  </div>
+ </div>
+ <div class="arrow"><div>⇄</div><div>⇄</div><div>⇄</div></div>
+ <div class="col">
+  <div class="zone amp"><h2>AWS Amplify (Gen 3)</h2>
+   <div class="g2">
+    <div class="box"><b>Amplify Hosting</b><span>React 19 app and the OHIF viewer, in preview and production</span></div>
+    <div class="box"><b>Sign-in</b><span>Email sign-in, optional TOTP two-factor, ES256 tokens the API verifies offline</span></div>
+    <div class="box"><b>Managed PostgreSQL</b><span>Cases, reports and audit; schema in SQL migrations; Lambda connects through IAM, no password</span></div>
+    <div class="box"><b>Managed firewall <i>AWS WAF</i></b><span>Three AWS managed rule groups in front of the site and the backend</span></div>
+   </div>
+  </div>
+  <div class="zone aws" style="flex:1"><h2>Serverless AWS (CDK)</h2>
+   <div class="g3">
+    <div class="box"><b>API <i>API GATEWAY + LAMBDA</i></b><span>FastAPI; every request checks the token, the role and access to the case</span></div>
+    <div class="box"><b>Live queue <i>WEBSOCKET API</i></b><span>New cases reach our radiologists on duty as they arrive</span></div>
+    <div class="box"><b>EventBridge Scheduler</b><span>One timer per case: an unclaimed emergency escalates at the exact minute</span></div>
+    <div class="box"><b>Jobs <i>SQS + LAMBDA</i></b><span>Image import and de-identification, PDFs, notifications; dead-letter queues</span></div>
+    <div class="box"><b>Amazon S3</b><span>Resumable multipart uploads and PDFs; encrypted; links expire in 15 minutes</span></div>
+    <div class="box"><b>AWS KMS</b><span>An ECC P-256 key signs each report's fingerprint at signing</span></div>
+    <div class="box"><b>Amazon Translate</b><span>Amharic and English side by side, with our clinical term list</span></div>
+    <div class="box"><b>SES + End User Messaging</b><span>Email and text messages in Amharic or English</span></div>
+    <div class="box"><b>Amazon ECR</b><span>The PDF function's image: WeasyPrint and an Ethiopic font</span></div>
+   </div>
+  </div>
+ </div>
+ <div class="arrow"><div>→</div><div>→</div></div>
+ <div class="col">
+  <div class="zone img"><h2>Imaging, never exposed</h2>
+   <div class="stack">
+   <div class="box"><b>DICOMweb proxy <i>LAMBDA</i></b><span>Checks this person may see this case, then streams the images back through a function URL</span></div>
+   <div class="box"><b>Orthanc image store <i>EC2</i></b><span>On Graviton; answers only to a password in Systems Manager; no SSH</span></div>
+   </div>
+  </div>
+  <div class="zone ops" style="flex:1"><h2>Operations</h2>
+   <div class="stack">
+   <div class="box"><b>CloudWatch + SNS</b><span>Dashboard with turnaround by shift; logs and saved queries; 9 alarms per environment, emailed to our team</span></div>
+   <div class="box"><b>AWS X-Ray</b><span>Active tracing on every Lambda function</span></div>
+   <div class="box"><b>IAM + CloudFormation</b><span>A least-privilege role per function; one CDK stack per environment; a live alias per function</span></div>
+   <div class="box"><b>Budgets + Cost Anomaly Detection</b><span>A monthly budget and a monitor on every service</span></div>
+   </div>
+  </div>
+ </div>
+</div>
+<div class="flow"><b>02:00 Addis Ababa</b> scan and Amharic history uploaded <span class="s">→</span> de-identified and queued <span class="s">→</span> our radiologist in New York alerted live <span class="s">→</span> claimed (atomic) <span class="s">→</span> history read in English, by Amazon Translate <span class="s">→</span> read in OHIF through the proxy <span class="s">→</span> signed with password and AWS KMS <span class="s">→</span> PDF in Amharic and English, SMS <span class="s">→</span> <b>39 minutes</b></div>
+<div class="foot"><strong>21 AWS services:</strong> Amplify, WAF, Lambda, API Gateway, SQS, EventBridge Scheduler, S3, KMS, Translate, SES, End User Messaging, EC2, Systems Manager, ECR, CloudWatch, SNS, X-Ray, IAM, CloudFormation, Budgets, Cost Anomaly Detection.</div>
+</body></html>
