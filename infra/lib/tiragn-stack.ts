@@ -9,6 +9,8 @@
  *    license check and a 5-minute safety sweep, all invoking the timer Lambda.
  *  - API Gateway WebSocket API for live updates.
  *  - Orthanc on EC2 for DICOM studies (lib/orthanc.ts) and the DICOMweb proxy Lambda in front of it.
+ *  - Operations: a version and a `live` alias for every function (instant rollback), HTTP API access
+ *    logs, CloudWatch alarms, a CloudWatch dashboard and saved Logs Insights queries.
  *
  * Every Lambda reaches the Amplify managed Postgres through the branch's relay with a token minted
  * from its own role (amplifygen3:Connect + signin:CreateOAuth2Token). Nothing here has a password.
@@ -20,6 +22,7 @@ import * as apigw from 'aws-cdk-lib/aws-apigatewayv2'
 import { Platform } from 'aws-cdk-lib/aws-ecr-assets'
 import * as integrations from 'aws-cdk-lib/aws-apigatewayv2-integrations'
 import * as iam from 'aws-cdk-lib/aws-iam'
+import * as kms from 'aws-cdk-lib/aws-kms'
 import * as lambda from 'aws-cdk-lib/aws-lambda'
 import { SqsEventSource } from 'aws-cdk-lib/aws-lambda-event-sources'
 import * as logs from 'aws-cdk-lib/aws-logs'
@@ -121,6 +124,17 @@ export class TiragnStack extends Stack {
     // ------------------------------------------------------------------ Lambdas
     const code = lambda.Code.fromAsset(BUNDLE)
     const timerFnName = `tiragn-${p.envName}-timers`
+    // Report signatures (FR-SEC-12): an asymmetric key whose private half never leaves KMS. Each
+    // signed report's SHA-256 is signed with it; the public key is published for anyone to check.
+    // About $1 a month (docs/costs.md). Kept on stack deletion, so old reports stay verifiable.
+    const reportKey = new kms.Key(this, 'ReportSigningKey', {
+      keySpec: kms.KeySpec.ECC_NIST_P256,
+      keyUsage: kms.KeyUsage.SIGN_VERIFY,
+      alias: `alias/tiragn-${p.envName}-report-signing`,
+      description: `Tiragn ${p.envName}: signs the SHA-256 fingerprint of every signed report`,
+      removalPolicy: RemovalPolicy.RETAIN,
+    })
+
     const common: Record<string, string> = {
       TIRAGN_ENVIRONMENT: p.envName,
       TIRAGN_AWS_REGION: this.region,
@@ -138,7 +152,7 @@ export class TiragnStack extends Stack {
       TIRAGN_NOTIFY_QUEUE_URL: notifyQ.queueUrl,
       TIRAGN_SCHEDULER_BACKEND: 'eventbridge',
       TIRAGN_SCHEDULER_GROUP: scheduleGroup.name!,
-      TIRAGN_SCHEDULER_TARGET_ARN: `arn:aws:lambda:${this.region}:${this.account}:function:${timerFnName}`,
+      TIRAGN_SCHEDULER_TARGET_ARN: `arn:aws:lambda:${this.region}:${this.account}:function:${timerFnName}:live`,
       TIRAGN_SCHEDULER_ROLE_ARN: schedulerRole.roleArn,
       TIRAGN_DICOMWEB_BACKEND: 'orthanc',
       TIRAGN_ORTHANC_URL: orthanc.url,
@@ -148,6 +162,7 @@ export class TiragnStack extends Stack {
       TIRAGN_WEBSOCKET_ENDPOINT_URL: wsManageUrl,
       // Sign-in admin routes (SigV4, amplifygen3:Connect): ban on suspend, two-factor check.
       TIRAGN_SIGNIN_ADMIN_ENABLED: 'true',
+      TIRAGN_REPORT_SIGNING_KEY_ID: reportKey.keyArn,
     }
     const dbAccess = [
       new iam.PolicyStatement({ actions: ['amplifygen3:Connect'], resources: [p.branchArn] }),
@@ -225,27 +240,76 @@ export class TiragnStack extends Stack {
       f.addToRolePolicy(new iam.PolicyStatement({ actions: ['iam:PassRole'], resources: [schedulerRole.roleArn] }))
       f.addToRolePolicy(new iam.PolicyStatement({ actions: ['ssm:GetParameter'], resources: [orthanc.passwordParameterArn] }))
     }
+    // ------------------------------------------------------------------ versions and aliases
+    // Every deploy publishes a new version of each function that changed, and every trigger (the HTTP
+    // and WebSocket APIs, the queues, the schedules and the image proxy's URL) calls the `live` alias.
+    // Rolling a function back is one command, with no deploy (docs/architecture.md "Rollback"):
+    //   aws lambda update-alias --function-name <name> --name live --function-version <previous>
+    const live = (f: lambda.Function) =>
+      new lambda.Alias(this, `${f.node.id}Live`, { aliasName: 'live', version: f.currentVersion })
+    const [apiLive, ingestLive, notifyLive, timersLive, wsLive, pdfLive, proxyLive] = all.map(live)
+    // The image proxy's URL on the alias. The older URL on the unversioned function stays until the
+    // site has moved to this one (TIRAGN_DICOMWEB_URL), so no viewer loses its images meanwhile.
+    const proxyLiveUrl = proxyLive.addFunctionUrl({
+      authType: lambda.FunctionUrlAuthType.NONE,
+      invokeMode: lambda.InvokeMode.RESPONSE_STREAM,
+    })
+
     // Email and SMS (FR-NTF): sent by the notify worker only.
     notifyFn.addToRolePolicy(new iam.PolicyStatement({
       actions: ['ses:SendEmail', 'sms-voice:SendTextMessage'], resources: ['*'],
     }))
-    timers.grantInvoke(schedulerRole)
+    timers.grantInvoke(schedulerRole) // the function and every alias: schedules made before the alias still work
+    // Signing happens in the API (reports, addenda) and the Ingest function (tour seeding and the
+    // sign_reports operator command); every function that shows a report may read the public key.
+    for (const f of [api, ingest]) {
+      f.addToRolePolicy(new iam.PolicyStatement({ actions: ['kms:Sign'], resources: [reportKey.keyArn] }))
+    }
+    for (const f of all) {
+      f.addToRolePolicy(new iam.PolicyStatement({ actions: ['kms:GetPublicKey'], resources: [reportKey.keyArn] }))
+    }
+    // FR-WEB-11: Amharic <-> English. The API translates when a case, message or signed report is
+    // shown; the ingest function runs the operator commands and the tour seeding, which translate the
+    // tour's Amharic referral; the PDF function prints the report in Amharic beside the English for a
+    // reader who uses Tiragn in Amharic. TranslateText has no resource-level permissions, so the grant is
+    // limited to this stack's region instead.
+    for (const f of [api, ingest, pdf]) {
+      f.addToRolePolicy(new iam.PolicyStatement({
+        actions: ['translate:TranslateText'],
+        resources: ['*'],
+        conditions: { StringEquals: { 'aws:RequestedRegion': this.region } },
+      }))
+    }
 
-    ingest.addEventSource(new SqsEventSource(ingestQ, { batchSize: 1, reportBatchItemFailures: true }))
-    pdf.addEventSource(new SqsEventSource(pdfQ, { batchSize: 1, reportBatchItemFailures: true }))
-    notifyFn.addEventSource(new SqsEventSource(notifyQ, { batchSize: 5, reportBatchItemFailures: true }))
+    ingestLive.addEventSource(new SqsEventSource(ingestQ, { batchSize: 1, reportBatchItemFailures: true }))
+    pdfLive.addEventSource(new SqsEventSource(pdfQ, { batchSize: 1, reportBatchItemFailures: true }))
+    notifyLive.addEventSource(new SqsEventSource(notifyQ, { batchSize: 5, reportBatchItemFailures: true }))
 
     // ------------------------------------------------------------------ HTTP API (FastAPI)
     const http = new apigw.HttpApi(this, 'Http', {
       apiName: `tiragn-${p.envName}-api`,
       // CORS is answered by FastAPI (it knows the Amplify origins), so no gateway CORS here.
-      defaultIntegration: new integrations.HttpLambdaIntegration('ApiIntegration', api),
+      defaultIntegration: new integrations.HttpLambdaIntegration('ApiIntegration', apiLive),
     })
     const httpStage = http.defaultStage!.node.defaultChild as apigw.CfnStage
     httpStage.defaultRouteSettings = { throttlingBurstLimit: 100, throttlingRateLimit: 50 }
+    // One JSON line per request: route, status and latency. Paths carry case IDs, never patient data.
+    const accessLogs = new logs.LogGroup(this, 'ApiAccessLogs', {
+      retention: prod ? logs.RetentionDays.THREE_MONTHS : logs.RetentionDays.TWO_WEEKS,
+      removalPolicy: RemovalPolicy.DESTROY,
+    })
+    httpStage.accessLogSettings = {
+      destinationArn: accessLogs.logGroupArn,
+      format: JSON.stringify({
+        requestId: '$context.requestId', time: '$context.requestTime', ip: '$context.identity.sourceIp',
+        method: '$context.httpMethod', route: '$context.routeKey', path: '$context.path', status: '$context.status',
+        latencyMs: '$context.responseLatency', integrationMs: '$context.integrationLatency',
+        bytes: '$context.responseLength', error: '$context.integrationErrorMessage',
+      }),
+    }
 
     // WebSocket routes
-    const wsInt = (n: string) => new integrations.WebSocketLambdaIntegration(n, ws)
+    const wsInt = (n: string) => new integrations.WebSocketLambdaIntegration(n, wsLive)
     wsApi.addRoute('$connect', { integration: wsInt('WsConnect') })
     wsApi.addRoute('$disconnect', { integration: wsInt('WsDisconnect') })
     wsApi.addRoute('$default', { integration: wsInt('WsDefault') })
@@ -257,16 +321,19 @@ export class TiragnStack extends Stack {
         scheduleExpression: expr,
         scheduleExpressionTimezone: 'UTC',
         flexibleTimeWindow: { mode: 'OFF' },
-        target: { arn: timers.functionArn, roleArn: schedulerRole.roleArn, input: JSON.stringify(input) },
+        target: { arn: timersLive.functionArn, roleArn: schedulerRole.roleArn, input: JSON.stringify(input) },
       })
     recurring('LicenseCheck', 'cron(0 3 * * ? *)', { timer: 'license_check' }) // FR-VER-04, daily 06:00 EAT
+    recurring('CoverageCheck', 'cron(0 15 * * ? *)', { timer: 'coverage_check' }) // FR-SHF-06, daily 18:00 EAT
     recurring('Sweep', 'rate(5 minutes)', { timer: 'sweep' }) // safety net if a one-time schedule was missed
 
     // ------------------------------------------------------------------ alarms (NFR-14)
-    // Eight alarms (the free tier covers ten). They notify an SNS topic; pass
-    // -c alarmEmail=... to subscribe an address (SNS emails a confirmation link first).
+    // Nine alarms per environment (the account's first ten are free, then $0.10 each a month).
+    // They notify an SNS topic; scripts/cdk.sh subscribes TIRAGN_ALARM_EMAIL from the
+    // environment's root env file (SNS emails a confirmation link first).
     const topic = new sns.Topic(this, 'Alarms', { displayName: `Tiragn ${p.envName} alarms` })
     if (p.alarmEmail) topic.addSubscription(new subs.EmailSubscription(p.alarmEmail))
+    const alarms: cw.Alarm[] = []
     const alarm = (id: string, metric: cw.IMetric, threshold: number, what: string) => {
       const a = new cw.Alarm(this, id, {
         metric, threshold, evaluationPeriods: 1, alarmDescription: what,
@@ -274,6 +341,7 @@ export class TiragnStack extends Stack {
         treatMissingData: cw.TreatMissingData.NOT_BREACHING,
       })
       a.addAlarmAction(new cwActions.SnsAction(topic))
+      alarms.push(a)
     }
     const fiveMin = { period: Duration.minutes(5), statistic: 'Maximum' }
     for (const [name, q] of [['Ingest', ingestQ], ['Pdf', pdfQ], ['Notify', notifyQ]] as const) {
@@ -287,6 +355,8 @@ export class TiragnStack extends Stack {
       'The HTTP API answered 5xx 5 or more times in 5 minutes')
     alarm('TimerErrors', timers.metricErrors({ period: Duration.minutes(5), statistic: 'Sum' }), 1,
       'A timer (escalation, claim expiry, sweep, license check) failed')
+    alarm('ProxyErrors', proxy.metricErrors({ period: Duration.minutes(5), statistic: 'Sum' }), 3,
+      'The image proxy failed 3 or more times in 5 minutes, so viewers may not load images')
     // FR-SEC-12: a signed report whose hash no longer matches is logged as report.hash_mismatch.
     const mismatch = new logs.MetricFilter(this, 'HashMismatch', {
       logGroup: api.logGroup,
@@ -299,10 +369,93 @@ export class TiragnStack extends Stack {
     alarm('ReportHashMismatch', mismatch.metric({ period: Duration.minutes(5), statistic: 'Sum' }), 1,
       'A signed report failed its integrity check')
 
+    // ------------------------------------------------------------------ dashboard (free: up to 3, 50 metrics each)
+    // Report turnaround by shift comes from the API's embedded metric format lines (app/logging.py).
+    const turnaround = (shift: string) => new cw.Metric({
+      namespace: 'Tiragn', metricName: 'ReportTurnaroundMinutes', dimensionsMap: { Environment: p.envName, Shift: shift },
+      statistic: 'p50', period: Duration.days(1), label: shift === 'day' ? 'Day (read in Ethiopia)' : 'Night (read in the United States)',
+    })
+    const fiveMinSum = { period: Duration.minutes(5), statistic: 'Sum' }
+    const dashboard = new cw.Dashboard(this, 'Dashboard', { dashboardName: `tiragn-${p.envName}`, defaultInterval: Duration.days(7) })
+    dashboard.addWidgets(
+      new cw.TextWidget({
+        width: 24, height: 2,
+        markdown: `# Tiragn ${p.envName}\nTurnaround is minutes from submission to the signed report. Night cases arrive between 20:00 and 08:00 Addis Ababa time and are read in the United States.`,
+      }),
+    )
+    dashboard.addWidgets(
+      new cw.GraphWidget({ title: 'Report turnaround, median minutes by shift', width: 12, left: [turnaround('day'), turnaround('night')] }),
+      new cw.AlarmStatusWidget({ title: 'Alarms', width: 12, height: 6, alarms }),
+    )
+    dashboard.addWidgets(
+      new cw.GraphWidget({
+        title: 'HTTP API requests and errors', width: 8,
+        left: [http.metricCount(fiveMinSum), http.metricClientError(fiveMinSum), http.metricServerError(fiveMinSum)],
+      }),
+      new cw.GraphWidget({
+        title: 'HTTP API latency (ms)', width: 8,
+        left: [http.metricLatency({ statistic: 'p50' }), http.metricLatency({ statistic: 'p90' })],
+      }),
+      new cw.GraphWidget({ title: 'Report integrity failures', width: 8, left: [mismatch.metric(fiveMinSum)] }),
+    )
+    dashboard.addWidgets(
+      new cw.GraphWidget({ title: 'Lambda errors', width: 12, left: all.map((f) => f.metricErrors({ ...fiveMinSum, label: f.node.id })) }),
+      new cw.GraphWidget({
+        title: 'Lambda duration p90 (ms)', width: 12,
+        left: [api, proxy, ingest, pdf].map((f) => f.metricDuration({ statistic: 'p90', label: f.node.id })),
+      }),
+    )
+    const queues = [['Ingest', ingestQ], ['Pdf', pdfQ], ['Notify', notifyQ]] as const
+    dashboard.addWidgets(
+      new cw.GraphWidget({
+        title: 'Jobs waiting', width: 8,
+        left: queues.map(([n, q]) => q.metricApproximateNumberOfMessagesVisible({ ...fiveMin, label: n })),
+      }),
+      new cw.GraphWidget({
+        title: 'Dead-letter queues', width: 8,
+        left: queues.map(([n, q]) => q.deadLetterQueue!.queue.metricApproximateNumberOfMessagesVisible({ ...fiveMin, label: n })),
+      }),
+      new cw.GraphWidget({
+        title: 'Oldest study waiting for import (s)', width: 8,
+        left: [ingestQ.metricApproximateAgeOfOldestMessage({ ...fiveMin, label: 'Ingest' })],
+      }),
+    )
+
+    // ------------------------------------------------------------------ saved Logs Insights queries (free)
+    const functionLogs = all.map((f) => f.logGroup)
+    new logs.QueryDefinition(this, 'ErrorsQuery', {
+      queryDefinitionName: `tiragn-${p.envName}/errors`,
+      queryString: new logs.QueryString({
+        fields: ['@timestamp', '@log', 'msg', 'case_id', 'exc'],
+        filterStatements: ['level = "ERROR"'], sort: '@timestamp desc', limit: 100,
+      }),
+      logGroups: functionLogs,
+    })
+    new logs.QueryDefinition(this, 'CaseQuery', {
+      queryDefinitionName: `tiragn-${p.envName}/one-case`,
+      queryString: new logs.QueryString({
+        fields: ['@timestamp', '@log', 'level', 'msg'],
+        filterStatements: ['case_id = "PUT-THE-CASE-ID-HERE"'], sort: '@timestamp asc', limit: 500,
+      }),
+      logGroups: functionLogs,
+    })
+    new logs.QueryDefinition(this, 'SlowRequestsQuery', {
+      queryDefinitionName: `tiragn-${p.envName}/slow-requests`,
+      queryString: new logs.QueryString({
+        fields: ['time', 'route', 'status', 'latencyMs', 'integrationMs'],
+        filterStatements: ['latencyMs > 2000'], sort: 'latencyMs desc', limit: 100,
+      }),
+      logGroups: [accessLogs],
+    })
+
+    new CfnOutput(this, 'ReportSigningKeyArn', { value: reportKey.keyArn })
     new CfnOutput(this, 'ApiUrl', { value: http.apiEndpoint })
     new CfnOutput(this, 'WsUrl', { value: wsStage.url })
     new CfnOutput(this, 'BucketName', { value: bucket.bucketName })
     new CfnOutput(this, 'DicomwebUrl', { value: proxyUrl.url })
+    new CfnOutput(this, 'DicomwebLiveUrl', { value: proxyLiveUrl.url })
+    new CfnOutput(this, 'DashboardName', { value: dashboard.dashboardName })
+    new CfnOutput(this, 'AlarmTopicArn', { value: topic.topicArn })
     new CfnOutput(this, 'OrthancUrl', { value: orthanc.url })
   }
 }

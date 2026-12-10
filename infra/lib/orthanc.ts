@@ -16,6 +16,10 @@ import * as ec2 from 'aws-cdk-lib/aws-ec2'
 import * as iam from 'aws-cdk-lib/aws-iam'
 import { Construct } from 'constructs'
 
+// Amazon Linux 2023 for arm64 in eu-north-1, the image both Orthanc servers run.
+const ORTHANC_AMI_REGION = 'eu-north-1'
+const ORTHANC_AMI = 'ami-0ee0528dd94863758'
+
 export class Orthanc extends Construct {
   readonly url: string
   readonly passwordParameter: string
@@ -73,7 +77,10 @@ export class Orthanc extends Construct {
       vpc,
       vpcSubnets: { subnetType: ec2.SubnetType.PUBLIC },
       instanceType: ec2.InstanceType.of(ec2.InstanceClass.T4G, ec2.InstanceSize.SMALL),
-      machineImage: ec2.MachineImage.latestAmazonLinux2023({ cpuType: ec2.AmazonLinuxCpuType.ARM_64 }),
+      // Pinned. "Latest Amazon Linux" was looked up again on every deploy, and each new AWS release
+      // replaced the server and deleted its disk with every study on it (2026-12-10). To move to a
+      // newer image, change this ID on purpose and re-import the images (operator restore_images).
+      machineImage: ec2.MachineImage.genericLinux({ [ORTHANC_AMI_REGION]: ORTHANC_AMI }),
       securityGroup: sg,
       role,
       userData,

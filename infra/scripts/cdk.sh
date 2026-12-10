@@ -4,6 +4,11 @@
 set -euo pipefail
 env_name="$1"; shift
 here="$(cd "$(dirname "$0")/.." && pwd)"
+# The alarm email comes from the environment's root env file (git-ignored) unless ALARM_EMAIL is set,
+# so a deploy never drops the subscription by accident.
+if [[ -z "${ALARM_EMAIL:-}" && -f "$here/../.env.$env_name" ]]; then
+  ALARM_EMAIL=$(grep -E '^TIRAGN_ALARM_EMAIL=' "$here/../.env.$env_name" | tail -1 | cut -d= -f2- | tr -d "\"'")
+fi
 export AWS_REGION=eu-north-1 AWS_DEFAULT_REGION=eu-north-1
 cd "$here/../frontend"
 branch_json=$(aws amplifygen3 branch list --env "$env_name" --output json)

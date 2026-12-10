@@ -1,0 +1,43 @@
+name: Uptime
+
+# Checks the live production app from outside AWS every 15 minutes (NFR-05). A failed run makes
+# GitHub email the maintainers. The API check also runs a database query, so it shows whether the
+# Amplify database is up, not only the site.
+
+on:
+  schedule:
+    - cron: '*/15 * * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    name: Production is up
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      SITE: https://tiragn.amplify.app
+      API: https://plrm5isqad.execute-api.eu-north-1.amazonaws.com/api/v1
+      DICOMWEB: https://txykgaivhasjlhonxz6k3kimtq0bfbjb.lambda-url.eu-north-1.on.aws
+    steps:
+      - name: Site, tour and verification pages
+        run: |
+          for path in / /tour /verify/RPT-4CAB-E798-235A; do
+            code=$(curl -s -o /dev/null -w '%{http_code}' --retry 2 --retry-delay 10 --max-time 30 "$SITE$path")
+            echo "$path $code"
+            test "$code" = 200
+          done
+      - name: API and database
+        run: |
+          body=$(curl -sf --retry 2 --retry-delay 10 --max-time 30 "$API/health")
+          echo "$body"
+          echo "$body" | jq -e '.status == "ok" and .database == true'
+      - name: Tour data
+        run: curl -sf --retry 2 --retry-delay 10 --max-time 30 "$API/tour" | jq -e '(.completed | length) > 0 and .story != null'
+      - name: Image proxy
+        run: |
+          code=$(curl -s -o /dev/null -w '%{http_code}' --retry 2 --retry-delay 10 --max-time 30 "$DICOMWEB/health")
+          echo "proxy $code"
+          test "$code" = 200
