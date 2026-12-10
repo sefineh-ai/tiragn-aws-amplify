@@ -1,6 +1,8 @@
 import { accessToken } from './backend'
 
 const BASE = `${import.meta.env.TIRAGN_API_URL || ''}/api/v1`
+/** Absolute URL of a public API path, for plain links (e.g. the report signing key). */
+export const apiUrl = (p: string) => `${BASE}${p}`
 
 export class ApiError extends Error {
   status: number

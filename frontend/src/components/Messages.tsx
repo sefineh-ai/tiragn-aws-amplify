@@ -7,6 +7,8 @@ import { subscribe } from '../lib/realtime'
 import type { Message } from '../lib/types'
 import { uploadFile } from '../lib/upload'
 import { useLoad } from './ui'
+import { t } from '../lib/i18n'
+import { Bilingual } from './Bilingual'
 
 const MAX = 20 * 1024 * 1024
 const ACCEPT = 'application/pdf,image/jpeg,image/png'
@@ -18,26 +20,26 @@ export function Messages({ caseId, meId, tz, canPost = true }: { caseId: string;
   const [pct, setPct] = useState<number | null>(null)
   const [error, setError] = useState('')
   const picker = useRef<HTMLInputElement>(null)
-  useEffect(() => subscribe((ev, d) => { if (ev === 'message.created' && d.case_id === caseId) reload() }), [caseId])
+  useEffect(() => subscribe((ev, d) => { if (ev === 'message.created' && d.case_id === caseId) reload() }), [caseId, reload])
 
   function pick(f: File | undefined) {
     if (!f) return
-    if (f.size > MAX) return setError('An attachment can be at most 20 MB.')
-    if (!ACCEPT.split(',').includes(f.type)) return setError('Attach a PDF, JPEG or PNG file.')
+    if (f.size > MAX) return setError(t('An attachment can be at most 20 MB.'))
+    if (!ACCEPT.split(',').includes(f.type)) return setError(t('Attach a PDF, JPEG or PNG file.'))
     setError('')
     setFile(f)
   }
 
   async function send(e: FormEvent) {
     e.preventDefault()
-    if (!body.trim()) return setError(file ? 'Add a short message to go with the file.' : '')
+    if (!body.trim()) return setError(file ? t('Add a short message to go with the file.') : '')
     try {
       let attachment_file_id: string | undefined
       if (file) {
         setPct(0)
         const out = await uploadFile(caseId, file, (p) => setPct(p.total ? Math.round((p.sent / p.total) * 100) : 0),
           new AbortController().signal, 'message_attachment')
-        if (out.status === 'rejected') throw new ApiError(400, 'rejected', `The file was not accepted: ${out.rejection_reason}`)
+        if (out.status === 'rejected') throw new ApiError(400, 'rejected', `${t('The file was not accepted')}: ${out.rejection_reason}`)
         attachment_file_id = out.file_id
       }
       await post(`/cases/${caseId}/messages`, { body, attachment_file_id })
@@ -46,7 +48,7 @@ export function Messages({ caseId, meId, tz, canPost = true }: { caseId: string;
       setError('')
       reload()
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : 'Could not send. Check your connection and try again.')
+      setError(err instanceof ApiError ? err.message : t('Could not send. Check your connection and try again.'))
     } finally {
       setPct(null)
     }
@@ -56,23 +58,23 @@ export function Messages({ caseId, meId, tz, canPost = true }: { caseId: string;
     try {
       window.open((await get<{ url: string }>(`/cases/${caseId}/files/${fileId}/download`)).url, '_blank', 'noopener')
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : 'Could not open the file.')
+      setError(err instanceof ApiError ? err.message : t('Could not open the file.'))
     }
   }
 
   const busy = pct !== null
   return (
     <section className="card">
-      <h3>Messages</h3>
+      <h3>{t('Messages')}</h3>
       <ul className="thread">
-        {data?.length === 0 && <li className="muted small">No messages yet. Ask or answer questions about this case here.</li>}
+        {data?.length === 0 && <li className="muted small">{canPost ? t('No messages yet. Ask or answer questions about this case here.') : t('No messages yet.')}</li>}
         {data?.map((m) => (
           <li key={m.id} className={m.sender_id === meId ? 'mine' : ''}>
-            <span className="small"><strong>{m.sender_name}</strong> <span className="muted">· {m.sender_role} · {fmtTime(m.created_at, tz)}</span></span>
-            <p>{m.body}</p>
+            <span className="small"><strong>{m.sender_name}</strong> <span className="muted">· {t(m.sender_role)} · {fmtTime(m.created_at, tz)}</span></span>
+            <p><Bilingual text={m.body} tr={m.translations?.body} /></p>
             {m.attachment_file_id && (
               <button type="button" className="msg-file" onClick={() => open(m.attachment_file_id!)}>
-                <IconClip /> {m.attachment_name ?? 'Attachment'}
+                <IconClip /> {m.attachment_name ?? t('Attachment')}
               </button>
             )}
           </li>
@@ -80,20 +82,20 @@ export function Messages({ caseId, meId, tz, canPost = true }: { caseId: string;
       </ul>
       {canPost && (
         <form onSubmit={send} className="msg-form">
-          <textarea rows={2} value={body} onChange={(e) => setBody(e.target.value)} placeholder="Write a message…" maxLength={5000} aria-label="Message" />
+          <textarea rows={2} value={body} onChange={(e) => setBody(e.target.value)} placeholder={t('Write a message…')} maxLength={5000} aria-label={t('Message')} />
           {file && (
             <div className="msg-chosen small">
               <IconClip /> <span className="ellipsis">{file.name}</span> <span className="muted">{fmtBytes(file.size)}</span>
-              {busy ? <progress max={100} value={pct ?? 0} aria-label="Attachment upload progress" />
-                : <button type="button" className="link small" onClick={() => setFile(null)}>Remove</button>}
+              {busy ? <progress max={100} value={pct ?? 0} aria-label={t('Attachment upload progress')} />
+                : <button type="button" className="link small" onClick={() => setFile(null)}>{t('Remove')}</button>}
             </div>
           )}
           <div className="row between">
             <button type="button" className="ghost small" onClick={() => picker.current?.click()} disabled={busy}>
-              <IconClip /> Attach file
+              <IconClip /> {t('Attach file')}
             </button>
             <input ref={picker} type="file" hidden accept={ACCEPT} onChange={(e) => { pick(e.target.files?.[0]); e.target.value = '' }} />
-            <button className="primary" disabled={busy}>{busy ? `Uploading ${pct}%` : 'Send'}</button>
+            <button className="primary" disabled={busy}>{busy ? t('Uploading {pct}%', { pct: pct ?? 0 }) : t('Send')}</button>
           </div>
         </form>
       )}

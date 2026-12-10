@@ -6,11 +6,13 @@
 import { useEffect, useState, type ReactNode } from 'react'
 import { Link } from 'react-router'
 import { CasesPerDay, CoverageBar, DayNight, HourlyTurnaround, PriorityTurnaround } from '../components/Charts'
+import { Bilingual } from '../components/Bilingual'
 import { Logo } from '../components/Logo'
 import { VerifiedBadge } from '../components/VerifiedBadge'
 import { ErrorBox, Loading, PriorityBadge, useLoad } from '../components/ui'
 import { get } from '../lib/api'
-import { fmtMinutes, fmtTime } from '../lib/format'
+import { fmtMinutes, fmtShare, fmtTime } from '../lib/format'
+import type { Translations } from '../lib/types'
 import { SiteFooter } from './Legal'
 import { Viewer } from './radiologist/Viewer'
 
@@ -18,7 +20,7 @@ type Stats = { count: number; median_minutes: number | null; p90_minutes: number
 interface Person { name: string; role: string; timezone: string; country: string }
 interface Summary {
   key: string; case_number: string; modality: string; body_part: string; priority: string; status: string
-  clinical_history: string; clinical_question: string
+  clinical_history: string; clinical_question: string; translations?: Translations
   submitted_at: string; queued_at: string | null; claimed_at: string | null; reported_at: string | null; target_due_at: string | null
   night: boolean; turnaround_minutes: number | null; claimed_after_minutes: number | null; target_minutes: number | null
   radiologist: Person | null; physician_read_at: string | null; impression: string | null
@@ -27,7 +29,7 @@ interface Summary {
 interface Story extends Summary {
   timeline: { status: string; at: string }[]
   submitter: Person | null
-  report: { sections: Record<string, string>; critical_finding: boolean; signed_at: string | null; sha256: string | null; hash_verified: boolean; pdf_url: string | null } | null
+  report: { sections: Record<string, string>; critical_finding: boolean; signed_at: string | null; sha256: string | null; hash_verified: boolean; pdf_url: string | null; translations?: Translations } | null
   sms_preview: string
 }
 interface TourData {
@@ -40,7 +42,7 @@ interface TourData {
   targets: Record<string, number>
   attribution: { dataset: string; license: string; url: string }
   platform: {
-    turnaround: { overall: Stats; by_priority: Record<string, Stats>; by_hour_of_submission: (Stats & { hour: number })[]; day_vs_night: Record<'day' | 'night', Stats> }
+    turnaround: { overall: Stats; by_priority: Record<string, Stats>; by_hour_of_submission: (Stats & { hour: number })[]; day_vs_night: Record<'day' | 'night', Stats & { within_target: number }> }
     cases_per_day: { date: string; submitted: number; reported: number }[]
     coverage: { date: string; hours: { hour: number; on_duty: number; by_country: { ET: number; US: number }; uncovered: boolean }[] }
   } | null
@@ -181,6 +183,8 @@ function Story({ data, c, active }: { data: TourData; c: Story; active: string }
         <p className="tour-intro">
           {c.submitter?.name}, a referring physician in Addis Ababa, sends a chest CT for a patient admitted during the night
           and marks it as an emergency. Tiragn sets a {fmtMinutes(target)} target for the signed report.
+          {c.translations?.clinical_history && <> The referral is written in Amharic. Our radiologists in the United States
+          read it in English, translated by Amazon Translate, with the original beside it.</>}
         </p>
         <div className="tour-referral">
           <div className="tour-referral-head">
@@ -190,23 +194,24 @@ function Story({ data, c, active }: { data: TourData; c: Story; active: string }
           </div>
           <dl className="tour-dl">
             <dt>Case</dt><dd>{c.case_number} · {c.modality} {c.body_part}</dd>
-            <dt>Clinical history</dt><dd>{c.clinical_history}</dd>
-            <dt>Question</dt><dd>{c.clinical_question}</dd>
+            <dt>Clinical history</dt><dd><Bilingual text={c.clinical_history} tr={c.translations?.clinical_history} /></dd>
+            <dt>Question</dt><dd><Bilingual text={c.clinical_question} tr={c.translations?.clinical_question} /></dd>
             <dt>Images</dt><dd>{slices} CT slices</dd>
           </dl>
         </div>
         <Highlights items={[
           [IconWifi, 'Built for slow connections', 'Images upload directly to Amazon S3 in 5 MB parts. If the connection drops, the upload resumes from the last completed part.'],
           [IconShield, 'Private by design', 'Patient names and identifiers are removed from the images on arrival, and every view is recorded in the audit log.'],
+          [IconTalk, 'Amharic and English', 'What is written in Amharic reaches our radiologists with an English translation beside it. The original is never replaced, and every translation is marked as the work of Amazon Translate.'],
         ]} />
       </Chapter>
 
       <Chapter id="team" n={2} who="Our radiologists" title="While Addis Ababa sleeps, our radiologists in the United States are on shift">
         <p className="tour-intro">
           When it is {clock(c.submitted_at, ADDIS)} in Addis Ababa, it is {clock(c.submitted_at, radTz)} in {place(radTz)}. The case
-          goes straight to the top of the queue for every on-duty radiologist who reads chest CT. If no one claims an emergency
+          goes straight to the top of the queue for each of our on-duty radiologists who read chest CT. If no one claims an emergency
           within 10 minutes, a timer set for that exact minute in Amazon EventBridge Scheduler escalates it to the administrators
-          and to every eligible radiologist who is on duty or has opted in to escalations.
+          and to all of our eligible radiologists who are on duty or have opted in to escalations.
         </p>
         <div className="tour-split">
           <div className="tour-panel">
@@ -253,6 +258,12 @@ function Story({ data, c, active }: { data: TourData; c: Story; active: string }
       </Chapter>
 
       <Chapter id="report" n={4} who="Referring physician" title="The signed report reaches the referring physician">
+        {c.report?.translations?.impression && (
+          <p>
+            {c.submitter?.name ?? 'The referring physician'} reads Tiragn in Amharic, so the report arrives in Amharic,
+            translated by Amazon Translate, with our radiologist's signed English beside it.
+          </p>
+        )}
         {c.report && (
           <div className="tour-report-grid">
             <article className="tour-card tour-report">
@@ -261,7 +272,7 @@ function Story({ data, c, active }: { data: TourData; c: Story; active: string }
                 <span className={`badge ${c.report.hash_verified ? 'verified' : 'off'}`}>{c.report.hash_verified ? 'Integrity verified' : 'Integrity not verified'}</span>
               </header>
               {SECTION_ORDER.filter((k) => c.report?.sections[k]).map((k) => (
-                <section key={k}><h4>{k[0].toUpperCase() + k.slice(1)}</h4><p>{c.report?.sections[k]}</p></section>
+                <section key={k}><h4>{k[0].toUpperCase() + k.slice(1)}</h4><p><Bilingual text={c.report?.sections[k] ?? ''} tr={c.report?.translations?.[k]} /></p></section>
               ))}
               <footer className="tour-report-foot">
                 <span className="tour-avatar sm" aria-hidden="true">{initials(rad?.name)}</span>
@@ -293,7 +304,7 @@ function Story({ data, c, active }: { data: TourData; c: Story; active: string }
           </div>
         )}
         <Highlights items={[
-          [IconKey, 'Confirmed at signing', 'The radiologist re-enters their password to sign, plus their two-factor code when it is enabled.'],
+          [IconKey, 'Confirmed at signing', 'Our radiologist re-enters their password to sign, plus their two-factor code when it is enabled.'],
           [IconLock, 'Locked after signing', 'A signed report cannot be edited. Any correction is issued as a separate, signed addendum.'],
           [IconCheck, 'Tamper-evident', 'A SHA-256 fingerprint is recomputed every time the report is shown, so any change is detected.'],
         ]} />
@@ -335,11 +346,12 @@ function Story({ data, c, active }: { data: TourData; c: Story; active: string }
         <Chapter id="dashboard" n={7} who="Administrators" title="The administrators' dashboard">
           <p className="tour-intro">
             This is the dashboard our administrators use, calculated from the cases on this page. Night cases are those sent
-            between 20:00 and 08:00 Addis Ababa time, and the aim is to report them as quickly as day cases.
+            between 20:00 and 08:00 Addis Ababa time. Because the night brings a different mix of emergencies and routine
+            cases, the fair comparison is the share of each that was reported within its priority's target.
           </p>
           <div className="tiles tour-tiles">
             <div className="tile"><span className="muted small">Median turnaround</span><strong>{fmtMinutes(p.turnaround.overall.median_minutes)}</strong><span className="small muted">{p.turnaround.overall.count} reports</span></div>
-            <div className="tile"><span className="muted small">Night median</span><strong>{fmtMinutes(p.turnaround.day_vs_night.night.median_minutes)}</strong><span className="small muted">day {fmtMinutes(p.turnaround.day_vs_night.day.median_minutes)}</span></div>
+            <div className="tile"><span className="muted small">Night cases within target</span><strong>{fmtShare(p.turnaround.day_vs_night.night.within_target, p.turnaround.day_vs_night.night.count)}</strong><span className="small muted">day {fmtShare(p.turnaround.day_vs_night.day.within_target, p.turnaround.day_vs_night.day.count)}</span></div>
             <div className="tile"><span className="muted small">Emergency median</span><strong>{fmtMinutes(p.turnaround.by_priority.emergency?.median_minutes)}</strong><span className="small muted">target {fmtMinutes(data.targets.emergency)}</span></div>
             <div className="tile"><span className="muted small">Waiting now</span><strong>{data.waiting ? 1 : 0}</strong><span className="small muted">in the queue</span></div>
           </div>
@@ -364,7 +376,7 @@ function Story({ data, c, active }: { data: TourData; c: Story; active: string }
         <div className="tour-wrap tour-cta-inner">
           <div>
             <h2>Every hour covered, day and night.</h2>
-            <p>Send a scan from anywhere in Ethiopia and receive a signed report from our radiologists, at any hour.</p>
+            <p>Send a scan from a hospital, clinic or home in Ethiopia and receive a signed report from our radiologists, at any hour.</p>
           </div>
           <div className="tour-hero-actions">
             <Link to="/sign-up" className="button primary">Create an account</Link>
@@ -377,12 +389,18 @@ function Story({ data, c, active }: { data: TourData; c: Story; active: string }
 }
 
 const STACK: [string, string, string][] = [
-  ['AWS Amplify', 'Hosts this site and runs sign-in (with optional two-factor) and the PostgreSQL database.', 'Hosting'],
-  ['AWS Lambda and Amazon API Gateway', 'Run the API, and scale to zero when no one is using it.', 'API'],
-  ['Amazon SQS', 'Queues image import, report PDFs and notifications, each with a dead-letter queue for failed jobs.', 'Jobs'],
-  ['Amazon EventBridge Scheduler', 'Sets one timer per case for escalation and claim expiry, to the exact minute.', 'Timers'],
-  ['DICOMweb proxy', 'A Lambda function that checks access before any image request reaches the image store.', 'Images'],
-  ['Amazon SES, End User Messaging, CloudWatch', 'Deliver email and SMS, with alarms on the queues and on errors.', 'Alerts'],
+  ['AWS Amplify Gen 3', 'Hosts this site and the image viewer, runs sign-in with optional two-factor and the PostgreSQL database, and puts AWS WAF in front of them.', 'App'],
+  ['AWS Lambda and Amazon API Gateway', 'Seven functions behind an HTTP API and a WebSocket API that brings new cases to our radiologists at once. Each function has a live alias, so any release rolls back with one command.', 'API'],
+  ['Amazon SQS', 'Queues image import, report PDFs and notifications, each with a dead-letter queue. Every job is safe to run twice.', 'Jobs'],
+  ['Amazon EventBridge Scheduler', 'Sets one timer per case for escalation and claim expiry, to the exact minute, plus daily license and coverage checks.', 'Timers'],
+  ['Amazon S3', 'Receives uploads in 5 MB parts that resume after a dropped connection, and keeps the signed PDFs, private and encrypted.', 'Files'],
+  ['AWS KMS', 'Holds the key that signs every report, so anyone can check a report against the public key on its verification page.', 'Signing'],
+  ['Amazon Translate', 'Translates between Amharic and English, with our clinical term list keeping the medical terms right.', 'Language'],
+  ['Amazon EC2 and AWS Systems Manager', 'Run Orthanc, our image server, on an encrypted disk with no SSH. Its password is known only to our Lambda functions, and the image proxy checks access before any request reaches it.', 'Images'],
+  ['Amazon SES and AWS End User Messaging', 'Send email in Amharic or English, and text messages for ready reports and critical results.', 'Alerts'],
+  ['Amazon CloudWatch, Amazon SNS and AWS X-Ray', 'Structured logs, a dashboard with turnaround by shift, alarms on the queues and on errors, and tracing for every function.', 'Operations'],
+  ['AWS CDK, CloudFormation, IAM and Amazon ECR', 'One stack per environment, a least-privilege role for each function, and the PDF function\'s container image.', 'Infrastructure'],
+  ['AWS Budgets and AWS Cost Anomaly Detection', 'A monthly budget and a monitor on every AWS service, so an unexpected cost is caught early.', 'Cost'],
 ]
 
 function Highlights({ items }: { items: [ReactNode, string, string][] }) {
@@ -417,8 +435,8 @@ function WaitingChapter({ w }: { w: Summary }) {
   return (
     <Chapter id="queue" n={5} who="Our radiologists" title="A new case in the queue">
       <p className="tour-intro">
-        A new referral has just arrived and no one has opened it yet. This is how it appears to every on-duty radiologist who
-        reads chest CT: emergencies first, then the cases that have waited longest.
+        A new referral has just arrived and no one has opened it yet. This is how it appears to each of our on-duty radiologists who
+        read chest CT: emergencies first, then the cases that have waited longest.
       </p>
       <div className="tour-card tour-queue-item">
         <div className="row between wrap">
@@ -470,6 +488,7 @@ const svg = { width: 18, height: 18, viewBox: '0 0 24 24', fill: 'none', stroke:
 const IconMoon = <svg {...svg}><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z" /></svg>
 const IconSun = <svg {...svg}><circle cx="12" cy="12" r="4" /><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4" /></svg>
 const IconWifi = <svg {...svg}><path d="M5 12.5a10 10 0 0 1 14 0M8.5 16a5 5 0 0 1 7 0M2 9a15 15 0 0 1 20 0" /><circle cx="12" cy="19.5" r="1" fill="currentColor" /></svg>
+const IconTalk = <svg {...svg}><path d="M3 5h12v8H8l-5 4z" /><path d="M15 9h6v8l-4-3h-6v-1" /></svg>
 const IconShield = <svg {...svg}><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" /></svg>
 const IconKey = <svg {...svg}><circle cx="7.5" cy="15.5" r="4.5" /><path d="M10.7 12.3L21 2M16 7l3 3M19 4l2 2" /></svg>
 const IconLock = <svg {...svg}><rect x="4" y="11" width="16" height="10" rx="2" /><path d="M8 11V7a4 4 0 0 1 8 0v4" /></svg>

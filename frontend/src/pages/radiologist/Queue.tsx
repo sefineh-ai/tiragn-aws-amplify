@@ -7,6 +7,7 @@ import { ApiError, get, post } from '../../lib/api'
 import { fmtMinutes } from '../../lib/format'
 import { subscribe } from '../../lib/realtime'
 import { MODALITIES, MODALITY_LABEL, SUBSPECIALTIES, type QueueItem } from '../../lib/types'
+import { Bilingual } from '../../components/Bilingual'
 
 export function Queue() {
   const me = useMe()
@@ -17,7 +18,7 @@ export function Queue() {
   const [msg, setMsg] = useState('')
   const mine = useLoad(() => get<{ case_id: string }[]>('/me/claims'), [], 15_000)
   const current = mine.data?.[0]?.case_id
-  useEffect(() => subscribe((ev) => { if (ev.startsWith('queue.') || ev === 'case.escalated') reload() }), [qs])
+  useEffect(() => subscribe((ev) => { if (ev.startsWith('queue.') || ev === 'case.escalated') reload() }), [reload])
 
   const status = me.radiologist?.verification_status
   if (status && status !== 'approved') {
@@ -78,7 +79,7 @@ export function Queue() {
               </span>
             </div>
             <div>{c.modality} {c.body_part}{c.subspecialty ? ` · ${c.subspecialty}` : ''} · {c.image_count} images</div>
-            {c.clinical_question && <div className="small muted">“{c.clinical_question}”</div>}
+            {c.clinical_question && <div className="small muted"><Bilingual compact text={c.clinical_question} tr={c.translations?.clinical_question} /></div>}
             <button className="primary" onClick={() => claim(c.id)} disabled={!!current} title={current ? 'Finish your current case first' : undefined}>Claim</button>
           </li>
         ))}

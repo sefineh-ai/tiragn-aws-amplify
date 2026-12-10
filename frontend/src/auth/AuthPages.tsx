@@ -7,6 +7,7 @@ import { browserTz } from '../lib/format'
 import { authMessage } from './messages'
 import { useAuth } from './AuthProvider'
 import { Logo } from '../components/Logo'
+import { LangSwitch, t } from '../lib/i18n'
 
 /** Plain sentences for sign-in errors. Codes are the ones the aws-amplify skill documents;
  * anything else is described by its HTTP status, never by error.message. */
@@ -15,8 +16,11 @@ function AuthShell({ title, children }: { title: string; children: React.ReactNo
   return (
     <main className="auth">
       <div className="auth-card">
-        <Link to="/" className="brand-lg" aria-label="Tiragn home"><Logo size="lg" /></Link>
-        <h1>{title}</h1>
+        <div className="auth-top">
+          <Link to="/" className="brand-lg" aria-label="Tiragn home"><Logo size="lg" /></Link>
+          <LangSwitch />
+        </div>
+        <h1>{t(title)}</h1>
         {children}
       </div>
     </main>
@@ -56,19 +60,19 @@ export function SignIn() {
       <form onSubmit={submit} className="stack">
         {step === 'password' ? (
           <>
-            <label>Email<input type="email" autoComplete="email" required value={email} onChange={(e) => setEmail(e.target.value)} /></label>
-            <label>Password<input type="password" autoComplete="current-password" required value={password} onChange={(e) => setPassword(e.target.value)} /></label>
+            <label>{t('Email')}<input type="email" autoComplete="email" required value={email} onChange={(e) => setEmail(e.target.value)} /></label>
+            <label>{t('Password')}<input type="password" autoComplete="current-password" required value={password} onChange={(e) => setPassword(e.target.value)} /></label>
           </>
         ) : (
-          <label>Code from your authenticator app
+          <label>{t('Code from your authenticator app')}
             <input inputMode="numeric" autoComplete="one-time-code" pattern="[0-9]{6}" maxLength={6} required autoFocus value={code} onChange={(e) => setCode(e.target.value)} />
           </label>
         )}
         {error && <p className="error" role="alert">{error}</p>}
-        <button className="primary" disabled={busy}>{busy ? 'Please wait…' : step === 'password' ? 'Sign in' : 'Verify'}</button>
+        <button className="primary" disabled={busy}>{busy ? t('Please wait…') : step === 'password' ? t('Sign in') : t('Verify')}</button>
       </form>
-      <p className="small"><Link to="/forgot-password">Forgot your password?</Link></p>
-      <p className="small">New to Tiragn? <Link to="/sign-up">Create an account</Link></p>
+      <p className="small"><Link to="/forgot-password">{t('Forgot your password?')}</Link></p>
+      <p className="small">{t('New to Tiragn?')} <Link to="/sign-up">{t('Create an account')}</Link></p>
     </AuthShell>
   )
 }
@@ -83,7 +87,7 @@ export function SignUp() {
 
   async function submit(e: FormEvent) {
     e.preventDefault()
-    if (password.length < 12) return setError('Use at least 12 characters for your password.')
+    if (password.length < 12) return setError(t('Use at least 12 characters for your password.'))
     setBusy(true)
     const { error } = await backend().auth.signUp.email({ email, password, name, callbackURL: `${location.origin}/` })
     setBusy(false)
@@ -94,25 +98,25 @@ export function SignUp() {
   if (sent) {
     return (
       <AuthShell title="Check your email">
-        <p>We sent a confirmation link to <strong>{email}</strong>. Open it to finish creating your account.</p>
+        <p>{t('We sent a confirmation link to')} <strong>{email}</strong>. {t('Open it to finish creating your account.')}</p>
         <ResendVerification email={email} />
-        <p className="small"><Link to="/sign-in">Back to sign in</Link></p>
+        <p className="small"><Link to="/sign-in">{t('Back to sign in')}</Link></p>
       </AuthShell>
     )
   }
   return (
     <AuthShell title="Create your account">
       <form onSubmit={submit} className="stack">
-        <label>Full name<input autoComplete="name" required value={name} onChange={(e) => setName(e.target.value)} /></label>
-        <label>Email<input type="email" autoComplete="email" required value={email} onChange={(e) => setEmail(e.target.value)} /></label>
-        <label>Password <span className="muted small">(at least 12 characters)</span>
+        <label>{t('Full name')}<input autoComplete="name" required value={name} onChange={(e) => setName(e.target.value)} /></label>
+        <label>{t('Email')}<input type="email" autoComplete="email" required value={email} onChange={(e) => setEmail(e.target.value)} /></label>
+        <label>{t('Password')} <span className="muted small">({t('at least 12 characters')})</span>
           <input type="password" autoComplete="new-password" minLength={12} required value={password} onChange={(e) => setPassword(e.target.value)} />
         </label>
         {error && <p className="error" role="alert">{error}</p>}
-        <p className="small muted">By creating an account, you agree to the <Link to="/terms">Terms of Service</Link> and the <Link to="/privacy">Privacy Policy</Link>.</p>
-        <button className="primary" disabled={busy}>{busy ? 'Please wait…' : 'Create account'}</button>
+        <p className="small muted">{t('By creating an account, you agree to the')} <Link to="/terms">{t('Terms of Service')}</Link> {t('and the')} <Link to="/privacy">{t('Privacy Policy')}</Link>{t('.')}</p>
+        <button className="primary" disabled={busy}>{busy ? t('Please wait…') : t('Create account')}</button>
       </form>
-      <p className="small">Already have an account? <Link to="/sign-in">Sign in</Link></p>
+      <p className="small">{t('Already have an account?')} <Link to="/sign-in">{t('Sign in')}</Link></p>
     </AuthShell>
   )
 }
@@ -123,8 +127,8 @@ function ResendVerification({ email }: { email: string }) {
     <p className="small">
       <button className="link" onClick={async () => {
         const { error } = await backend().auth.resendVerificationEmail({ email, callbackURL: `${location.origin}/` })
-        setMsg(error ? authMessage(error) : 'Sent again.')
-      }}>Send the link again</button> {msg}
+        setMsg(error ? authMessage(error) : t('Sent again.'))
+      }}>{t('Send the link again')}</button> {msg}
     </p>
   )
 }
@@ -133,9 +137,9 @@ export function VerifyEmailNotice({ email }: { email?: string }) {
   const { signOut } = useAuth()
   return (
     <AuthShell title="Confirm your email">
-      <p>Open the link we emailed{email ? <> to <strong>{email}</strong></> : ''} to continue.</p>
+      <p>{t('Open the link we emailed to continue.')}{email ? <> <strong>{email}</strong></> : ''}</p>
       {email && <ResendVerification email={email} />}
-      <button className="link" onClick={signOut}>Use a different account</button>
+      <button className="link" onClick={signOut}>{t('Use a different account')}</button>
     </AuthShell>
   )
 }
@@ -150,13 +154,13 @@ export function ForgotPassword() {
   }
   return (
     <AuthShell title="Reset your password">
-      {done ? <p>If an account uses that email, a reset link is on its way.</p> : (
+      {done ? <p>{t('If an account uses that email, a reset link is on its way.')}</p> : (
         <form onSubmit={submit} className="stack">
-          <label>Email<input type="email" required value={email} onChange={(e) => setEmail(e.target.value)} /></label>
-          <button className="primary">Send reset link</button>
+          <label>{t('Email')}<input type="email" required value={email} onChange={(e) => setEmail(e.target.value)} /></label>
+          <button className="primary">{t('Send reset link')}</button>
         </form>
       )}
-      <p className="small"><Link to="/sign-in">Back to sign in</Link></p>
+      <p className="small"><Link to="/sign-in">{t('Back to sign in')}</Link></p>
     </AuthShell>
   )
 }
@@ -174,11 +178,11 @@ export function ResetPassword() {
   }
   return (
     <AuthShell title="Choose a new password">
-      {done ? <p>Password changed. <Link to="/sign-in">Sign in</Link></p> : (
+      {done ? <p>{t('Password changed.')} <Link to="/sign-in">{t('Sign in')}</Link></p> : (
         <form onSubmit={submit} className="stack">
-          <label>New password<input type="password" minLength={12} required value={password} onChange={(e) => setPassword(e.target.value)} /></label>
+          <label>{t('New password')}<input type="password" minLength={12} required value={password} onChange={(e) => setPassword(e.target.value)} /></label>
           {error && <p className="error">{error}</p>}
-          <button className="primary">Save password</button>
+          <button className="primary">{t('Save password')}</button>
         </form>
       )}
     </AuthShell>
@@ -199,35 +203,35 @@ export function Onboarding({ name }: { name?: string }) {
       await post('/me/onboarding', { full_name: fullName, phone: phone || null, role, timezone })
       await refresh()
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : 'Something went wrong.')
+      setError(err instanceof ApiError ? err.message : t('Something went wrong.'))
     }
   }
   return (
     <AuthShell title="Tell us about you">
       <form onSubmit={submit} className="stack">
         <fieldset className="roles">
-          <legend>I am a…</legend>
+          <legend>{t('I am a…')}</legend>
           {([['patient', 'Patient', 'Upload my own Scans and get a report'],
             ['physician', 'Referring physician', 'Send my patients’ Scans for reporting'],
-            ['radiologist', 'Radiologist', 'Read Scans (verification required)']] as const).map(([v, t, d]) => (
+            ['radiologist', 'Radiologist', 'Read Scans (verification required)']] as const).map(([v, label, d]) => (
             <label key={v} className={`role-option${role === v ? ' selected' : ''}`}>
               <input type="radio" name="role" value={v} checked={role === v} onChange={() => setRole(v)} />
-              <strong>{t}</strong><span className="muted small">{d}</span>
+              <strong>{t(label)}</strong><span className="muted small">{t(d)}</span>
             </label>
           ))}
         </fieldset>
-        <label>Full name<input required value={fullName} onChange={(e) => setFullName(e.target.value)} /></label>
-        <label>Mobile number for SMS alerts <span className="muted small">(e.g. +251911234567)</span>
+        <label>{t('Full name')}<input required value={fullName} onChange={(e) => setFullName(e.target.value)} /></label>
+        <label>{t('Mobile number for SMS alerts')} <span className="muted small">({t('e.g.')} +251911234567)</span>
           <input type="tel" pattern="\+[1-9][0-9]{7,14}" value={phone} onChange={(e) => setPhone(e.target.value)} />
         </label>
-        <label>Time zone<input required value={timezone} onChange={(e) => setTimezone(e.target.value)} list="tz-list" /></label>
+        <label>{t('Time zone')}<input required value={timezone} onChange={(e) => setTimezone(e.target.value)} list="tz-list" /></label>
         <datalist id="tz-list">
           {['Africa/Addis_Ababa', 'America/New_York', 'America/Chicago', 'America/Denver', 'America/Los_Angeles', 'UTC'].map((t) => <option key={t} value={t} />)}
         </datalist>
         {error && <p className="error">{error}</p>}
-        <button className="primary">Continue</button>
+        <button className="primary">{t('Continue')}</button>
       </form>
-      <button className="link small" onClick={signOut}>Use a different account</button>
+      <button className="link small" onClick={signOut}>{t('Use a different account')}</button>
     </AuthShell>
   )
 }

@@ -1,12 +1,13 @@
 import { useEffect, useRef, useState } from 'react'
 import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router'
 import { useAuth, useMe } from '../auth/AuthProvider'
-import { get, post } from '../lib/api'
+import { get, patch, post } from '../lib/api'
 import { subscribe } from '../lib/realtime'
 import { fmtTime } from '../lib/format'
 import type { Notification } from '../lib/types'
 import { useLoad } from './ui'
 import { Logo } from './Logo'
+import { LangSwitch, lang, onLangChange, t, useLang } from '../lib/i18n'
 
 const NAV: Record<string, [string, string][]> = {
   // "New case" is the primary button on the cases page, not a second menu item.
@@ -33,21 +34,34 @@ export function Layout() {
   const [menu, setMenu] = useState(false)
   // Full-screen pages (the AI assistant) fill the window below the header and scroll inside.
   const full = useLocation().pathname === '/assistant'
+  // FR-WEB-10: patients and referring physicians choose Amharic or English, and their text messages
+  // and emails follow that choice. Our radiologists and the administrators work in English.
+  const chooses = me.role === 'patient' || me.role === 'physician'
+  const { setLang } = useLang()
+  useEffect(() => {
+    if (!chooses) {
+      if (lang() !== 'en') setLang('en')
+      return
+    }
+    if (me.language !== lang()) void patch('/me', { language: lang() }).catch(() => {})
+    return onLangChange((l) => { void patch('/me', { language: l }).catch(() => {}) })
+  }, [me.language, chooses, setLang])
   return (
     <div className={`app${full ? ' app-full' : ''}`}>
       <header className={`topbar${menu ? ' menu-open' : ''}`}>
         <Link to="/" className="brand" aria-label="Tiragn home"><Logo /></Link>
-        <button className="menu-btn" aria-expanded={menu} aria-label={menu ? 'Close menu' : 'Open menu'} onClick={() => setMenu(!menu)}>
+        <button className="menu-btn" aria-expanded={menu} aria-label={menu ? t('Close menu') : t('Open menu')} onClick={() => setMenu(!menu)}>
           <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true">
             {menu ? <path d="M6 6l12 12M18 6L6 18" /> : <path d="M4 7h16M4 12h16M4 17h16" />}
           </svg>
         </button>
         <nav className={menu ? 'open' : ''} onClick={() => setMenu(false)}>
-          {NAV[me.role].map(([to, label]) => <NavLink key={to} to={to} end>{label}</NavLink>)}
+          {NAV[me.role].map(([to, label]) => <NavLink key={to} to={to} end>{t(label)}</NavLink>)}
         </nav>
         <div className="top-right">
+          {chooses && <LangSwitch className="topbar-lang" />}
           <Bell tz={me.timezone} />
-          <Account name={me.full_name} email={me.email} role={ROLE_LABEL[me.role]} onSignOut={signOut} />
+          <Account name={me.full_name} email={me.email} role={t(ROLE_LABEL[me.role])} onSignOut={signOut} />
         </div>
       </header>
       <main className="content"><Outlet /></main>
@@ -71,7 +85,7 @@ export function Account({ name, email, role, onSignOut, home }: { name: string; 
   const go = (to: string) => { setOpen(false); nav(to) }
   return (
     <div className="account" ref={box}>
-      <button className="account-btn" aria-haspopup="menu" aria-expanded={open} aria-label={`Account menu for ${name}`} onClick={() => setOpen(!open)}>
+      <button className="account-btn" aria-haspopup="menu" aria-expanded={open} aria-label={t('Account menu for {name}', { name })} onClick={() => setOpen(!open)}>
         <span className="avatar" aria-hidden="true">{initials(name)}</span>
         <span className="who-text">{name}<span>{role}</span></span>
         <svg className="caret" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6" /></svg>
@@ -90,11 +104,11 @@ export function Account({ name, email, role, onSignOut, home }: { name: string; 
           )}
           <button role="menuitem" className="account-item" onClick={() => go('/settings')}>
             <svg {...ico}><circle cx="12" cy="12" r="3" /><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z" /></svg>
-            Settings
+            {t('Settings')}
           </button>
           <button role="menuitem" className="account-item signout-item" onClick={() => { setOpen(false); onSignOut() }}>
             <svg {...ico}><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9" /></svg>
-            Sign out
+            {t('Sign out')}
           </button>
         </div>
       )}
@@ -113,7 +127,7 @@ function Bell({ tz }: { tz: string }) {
     if (ev !== 'notification.created') return
     reload()
     if (URGENT.has(d?.type)) setAlert(d)
-  }), [])
+  }), [reload])
   // close on a click or tap anywhere outside the bell and its list, or on Escape (same as the account menu)
   const box = useRef<HTMLDivElement>(null)
   useEffect(() => {
@@ -131,18 +145,18 @@ function Bell({ tz }: { tz: string }) {
         <div className="toast" role="alert">
           <strong>{alert.title}</strong>
           <div className="row">
-            {alert.case_id && <button className="primary small" onClick={() => { setAlert(null); nav(alert.type === 'queue.emergency' ? '/queue' : `/cases/${alert.case_id}`) }}>Open</button>}
-            <button className="link small" onClick={() => setAlert(null)}>Dismiss</button>
+            {alert.case_id && <button className="primary small" onClick={() => { setAlert(null); nav(alert.type === 'queue.emergency' ? '/queue' : `/cases/${alert.case_id}`) }}>{t('Open')}</button>}
+            <button className="link small" onClick={() => setAlert(null)}>{t('Dismiss')}</button>
           </div>
         </div>
       )}
-      <button className="link bell-btn" aria-label={`Notifications, ${unread} unread`} onClick={async () => {
+      <button className="link bell-btn" aria-label={t('Notifications, {n} unread', { n: unread })} onClick={async () => {
         setOpen(!open)
         if (!open && unread) { await post('/notifications/read'); reload() }
       }}><IconBell />{unread > 0 && <span className="dot">{unread}</span>}</button>
       {open && (
         <div className="bell-panel">
-          {!data?.length && <p className="muted small">No notifications yet.</p>}
+          {!data?.length && <p className="muted small">{t('No notifications yet.')}</p>}
           {data?.map((n) => (
             <button key={n.id} className={`note ${n.read_at ? '' : 'unread'} ${n.type === 'report.critical' ? 'critical' : ''}`}
               onClick={() => { setOpen(false); if (n.case_id) nav(`/cases/${n.case_id}`) }}>

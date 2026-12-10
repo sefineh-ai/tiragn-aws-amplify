@@ -28,12 +28,13 @@ const TYPES: Record<string, string> = {
   'radiologist.decision': 'Your verification decision',
   'license.expiring': 'Your license is expiring',
   'radiologist.pending': 'A radiologist is waiting for review',
+  'coverage.gap': 'An hour in the coming week has nobody on duty',
 }
 const FOR_ROLE: Record<Me['role'], string[]> = {
   patient: ['report.ready', 'report.critical', 'addendum.ready', 'message.created', 'case.status_changed', 'case.ingest_failed'],
   physician: ['report.ready', 'report.critical', 'addendum.ready', 'message.created', 'case.status_changed', 'case.ingest_failed'],
   radiologist: ['queue.emergency', 'case.escalated', 'message.created', 'radiologist.decision', 'license.expiring'],
-  admin: ['radiologist.pending', 'case.escalated', 'queue.emergency', 'message.created'],
+  admin: ['radiologist.pending', 'coverage.gap', 'case.escalated', 'queue.emergency', 'message.created'],
 }
 const FORCED: Record<string, Channel[]> = { 'report.critical': ['sms'] }
 const ROLE_LABEL: Record<Me['role'], string> = { patient: 'Patient', physician: 'Referring physician', radiologist: 'Radiologist', admin: 'Administrator' }

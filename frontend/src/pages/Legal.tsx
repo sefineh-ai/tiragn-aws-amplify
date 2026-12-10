@@ -6,6 +6,7 @@
 import { useEffect, type ReactNode } from 'react'
 import { Link } from 'react-router'
 import { Logo } from '../components/Logo'
+import { t } from '../lib/i18n'
 
 const UPDATED = '7 December 2026'
 /** The address people write to about their data and these terms. */
@@ -71,6 +72,8 @@ const FOOTER_COLUMNS: { title: string; links: { label: string; to: string }[] }[
 ]
 
 /** The site footer, shared by the landing page and the legal pages; section links go back to the landing page. */
+const YEAR = new Date().getFullYear()
+
 export function SiteFooter() {
   return (
     <footer className="lp-footer">
@@ -78,27 +81,27 @@ export function SiteFooter() {
         <div className="lp-footer-top">
           <div className="lp-footer-brand">
             <Link to="/" className="lp-logo" aria-label="Tiragn home"><Logo dark /></Link>
-            <p className="lp-footer-tag">Radiology reports for Ethiopia, day and night: day cases read in Ethiopia, night cases read in the United States.</p>
+            <p className="lp-footer-tag">{t('Radiology reports for Ethiopia, day and night: day cases read in Ethiopia, night cases read in the United States.')}</p>
             {CONTACT_EMAIL && (
               <p className="lp-footer-contact">
-                <span>Contact us</span>
+                <span>{t('Contact us')}</span>
                 <a href={`mailto:${CONTACT_EMAIL}`}>{CONTACT_EMAIL}</a>
               </p>
             )}
           </div>
           {FOOTER_COLUMNS.map((col) => (
-            <nav key={col.title} className="lp-footer-col" aria-label={col.title}>
-              <h2>{col.title}</h2>
+            <nav key={col.title} className="lp-footer-col" aria-label={t(col.title)}>
+              <h2>{t(col.title)}</h2>
               <ul>
                 {col.links.map((l) => (
-                  <li key={l.to}>{l.to.startsWith('/#') ? <a href={l.to}>{l.label}</a> : <Link to={l.to}>{l.label}</Link>}</li>
+                  <li key={l.to}>{l.to.startsWith('/#') ? <a href={l.to}>{t(l.label)}</a> : <Link to={l.to}>{t(l.label)}</Link>}</li>
                 ))}
               </ul>
             </nav>
           ))}
         </div>
         <div className="lp-footer-bottom">
-          <p>&copy; {new Date().getFullYear()} Tiragn. Built on AWS Amplify.</p>
+          <p>&copy; {YEAR} {t('Tiragn. Built on AWS Amplify.')}</p>
         </div>
       </div>
     </footer>
@@ -142,7 +145,7 @@ export function Privacy() {
 
       <section>
         <h2>Services that process data for us</h2>
-        <p>Amazon Web Services hosts the application, sign-in, database, files and medical images, sends email through Amazon SES and sends text messages through AWS End User Messaging; if another provider is ever needed to reach Ethiopian phone numbers, it will be named here before it is used.</p>
+        <p>Amazon Web Services hosts the application, sign-in, database, files and medical images, translates text between Amharic and English through Amazon Translate (the clinical history, messages and signed reports, stored beside the original), sends email through Amazon SES and sends text messages through AWS End User Messaging; if another provider is ever needed to reach Ethiopian phone numbers, it will be named here before it is used.</p>
       </section>
 
       <section>
@@ -191,7 +194,7 @@ export function Terms() {
 
       <section>
         <h2>Radiologists</h2>
-        <p>Radiologists must hold a valid license where they practise, keep it current in their profile, read only cases they are qualified to read, and sign only reports they wrote and stand behind.</p>
+        <p>Radiologists must hold a valid license where they practice, keep it current in their profile, read only cases they are qualified to read, and sign only reports they wrote and stand behind.</p>
         <p>Each report is the professional opinion of the radiologist who signed it, and the referring physician remains responsible for the patient&rsquo;s care.</p>
       </section>
 

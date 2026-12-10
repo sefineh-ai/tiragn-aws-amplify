@@ -6,6 +6,7 @@ import { ErrorBox, Loading, PriorityBadge, StatusBadge, useLoad } from '../../co
 import { get } from '../../lib/api'
 import { fmtTime } from '../../lib/format'
 import { MODALITY_LABEL, type CaseSummary } from '../../lib/types'
+import { t } from '../../lib/i18n'
 
 type Filter = 'all' | 'active' | 'reported' | 'draft'
 const ACTIVE = ['submitted', 'ingesting', 'queued', 'claimed', 'in_review']
@@ -29,25 +30,25 @@ export function CaseList({ path = '/cases', title = 'My cases' }: { path?: strin
     <>
       <header className="page-head">
         <div>
-          <h1>{title}</h1>
+          <h1>{t(title)}</h1>
           <p className="page-sub">
-            {submitter ? 'Every Scan you have sent, with its status and report.' : 'Cases you have claimed or reported.'}
+            {submitter ? t('Every Scan you have sent, with its status and report.') : t('Cases you have claimed or reported.')}
           </p>
         </div>
         {/* the empty state has its own New case button, so show this one only when there are cases */}
-        {submitter && data && data.length > 0 && <Link className="button primary" to="/cases/new"><IconPlus /> New case</Link>}
+        {submitter && data && data.length > 0 && <Link className="button primary" to="/cases/new"><IconPlus /> {t('New case')}</Link>}
       </header>
 
       <ErrorBox error={error} retry={reload} />
       {!data && !error && <Loading what="Loading cases" />}
 
       {data && data.length > 0 && (
-        <div className="case-filters" role="group" aria-label="Show">
+        <div className="case-filters" role="group" aria-label={t('Show')}>
           {FILTERS.map((f) => {
             const n = data.filter(f.match).length
             return (
               <button key={f.id} className={`chip${filter === f.id ? ' on' : ''}`} aria-pressed={filter === f.id} onClick={() => setFilter(f.id)}>
-                {f.label}<span className="chip-n">{n}</span>
+                {t(f.label)}<span className="chip-n">{n}</span>
               </button>
             )
           })}
@@ -57,16 +58,16 @@ export function CaseList({ path = '/cases', title = 'My cases' }: { path?: strin
       {data?.length === 0 && (
         <div className="empty-state">
           <span className="empty-icon" aria-hidden="true"><IconScan /></span>
-          <h2>No cases yet</h2>
+          <h2>{t('No cases yet')}</h2>
           {submitter ? (
             <>
-              <p>Send your first Scan and the radiologist on duty will read it.</p>
-              <Link className="button primary" to="/cases/new"><IconPlus /> New case</Link>
+              <p>{t('Send your first Scan and our radiologist on duty will read it.')}</p>
+              <Link className="button primary" to="/cases/new"><IconPlus /> {t('New case')}</Link>
             </>
-          ) : <p>Cases you claim from the queue appear here.</p>}
+          ) : <p>{t('Cases you claim from the queue appear here.')}</p>}
         </div>
       )}
-      {shown?.length === 0 && data!.length > 0 && <p className="muted filter-empty">No cases match this filter.</p>}
+      {shown?.length === 0 && data!.length > 0 && <p className="muted filter-empty">{t('No cases match this filter.')}</p>}
 
       <ul className="case-cards">
         {shown?.map((c) => (
@@ -77,12 +78,12 @@ export function CaseList({ path = '/cases', title = 'My cases' }: { path?: strin
                 <PriorityBadge p={c.priority} />
               </div>
               <strong className="case-patient">{c.patient_name}</strong>
-              <span className="case-scan"><IconScan /> {MODALITY_LABEL[c.modality] ?? c.modality} · {titleCase(c.body_part)}</span>
+              <span className="case-scan"><IconScan /> {t(MODALITY_LABEL[c.modality] ?? c.modality)} · {t(titleCase(c.body_part))}</span>
               <div className="case-card-foot">
                 <StatusBadge s={c.status} />
                 <span className="case-time">{fmtTime(c.reported_at ?? c.submitted_at ?? c.created_at, me.timezone)}</span>
               </div>
-              {NEEDS_YOU.includes(c.status) && submitter && <span className="case-next">Add the images to send it <IconArrow /></span>}
+              {NEEDS_YOU.includes(c.status) && submitter && <span className="case-next">{t('Add the images to send it')} <IconArrow /></span>}
             </Link>
           </li>
         ))}

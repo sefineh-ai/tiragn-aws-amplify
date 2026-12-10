@@ -25,3 +25,7 @@ htmlcov/
 .vscode/
 .idea/
 .DS_Store
+
+# Playwright output: traces can hold sign-in traffic
+frontend/test-results/
+frontend/playwright-report/

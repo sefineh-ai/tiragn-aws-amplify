@@ -3,7 +3,7 @@ import { useEffect, useState, type FormEvent } from 'react'
 import { useAuth, useMe } from '../../auth/AuthProvider'
 import { ErrorBox, IconClose, useLoad } from '../../components/ui'
 import { ApiError, get, post, put } from '../../lib/api'
-import { browserTz } from '../../lib/format'
+import { browserTz, isExpired } from '../../lib/format'
 import { MODALITIES, MODALITY_LABEL, SUBSPECIALTIES } from '../../lib/types'
 
 const DAYS = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday']
@@ -35,7 +35,7 @@ export function Profile() {
         {p.rejection_reason && <span className="error small"> {p.rejection_reason}</span>}</p>}
       <form className="card stack" onSubmit={saveProfile}>
         <h3>Professional profile</h3>
-        <label>Where you practise
+        <label>Where you practice
           <select value={prof.country} onChange={(e) => setProf({ ...prof, country: e.target.value as 'ET' | 'US' })}>
             <option value="ET">Ethiopia (day coverage)</option><option value="US">United States (overnight coverage)</option>
           </select>
@@ -66,7 +66,7 @@ export function Profile() {
 
 const EMPTY = { title: '', license_number: '', issuing_authority: '', country: '', expires_on: '' }
 
-/** FR-VER-01: a practising license and a CV (both required), and any qualifications (degree, specialty certificate, MSc, PhD). */
+/** FR-VER-01: a practicing license and a CV (both required), and any qualifications (degree, specialty certificate, MSc, PhD). */
 function Licenses({ onChange }: { onChange: () => Promise<void> }) {
   const { data, reload, error } = useLoad(() => get<Lic[]>('/radiologists/me/licenses'))
   const of = (kind: Kind) => data?.filter((l) => l.kind === kind) ?? []
@@ -77,7 +77,7 @@ function Licenses({ onChange }: { onChange: () => Promise<void> }) {
       <p className="small muted">An administrator checks each document before you can read cases. Upload each one separately as a PDF, JPEG or PNG (max 20 MB).</p>
       <ErrorBox error={error} />
       {data && <div className="docs">
-        <DocSection kind="license" title="Practising license" need="Required" hint="Your current license to practise radiology in Ethiopia or the United States." items={of('license')} onUploaded={uploaded} />
+        <DocSection kind="license" title="Practicing license" need="Required" hint="Your current license to practice radiology in Ethiopia or the United States." items={of('license')} onUploaded={uploaded} />
         <DocSection kind="cv" title="CV" need="Required" hint="Your curriculum vitae." items={of('cv')} onUploaded={uploaded} />
         <DocSection kind="qualification" title="Qualifications" need="Optional" hint="Your degree, specialty certificate, MSc or PhD. Add one at a time." items={of('qualification')} onUploaded={uploaded} />
       </div>}
@@ -228,7 +228,7 @@ function Schedule() {
 }
 
 function LicenseState({ l }: { l: Lic }) {
-  if (l.expires_on && l.expires_on < new Date().toISOString().slice(0, 10)) return <span className="badge v-expired">expired</span>
+  if (isExpired(l.expires_on)) return <span className="badge v-expired">expired</span>
   if (l.verified_at) return <span className="badge v-approved">verified</span>
   if (l.declined_at) return <><span className="badge v-rejected">not accepted</span> <span className="small muted">{l.declined_reason}</span></>
   if (!l.has_document) return <span className="error small">scan missing: add it again with its file</span>

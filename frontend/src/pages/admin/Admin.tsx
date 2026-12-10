@@ -4,7 +4,7 @@ import { Link } from 'react-router'
 import { useMe } from '../../auth/AuthProvider'
 import { Empty, ErrorBox, Loading, Modal, PriorityBadge, StatusBadge, useLoad } from '../../components/ui'
 import { ApiError, get, post, put } from '../../lib/api'
-import { fmtTime } from '../../lib/format'
+import { fmtTime, isExpired } from '../../lib/format'
 import { MODALITIES, type CaseSummary, type Me, type Template } from '../../lib/types'
 
 function useAction(reload: () => void) {
@@ -248,7 +248,7 @@ export function Settings() {
 
 /** FR-VER-02 / FR-VER-04: one license's state, as the administrator needs to see it. */
 function LicenseBadge({ verified, declined, expiresOn }: { verified: boolean; declined: boolean; expiresOn: string | null }) {
-  if (expiresOn && expiresOn < new Date().toISOString().slice(0, 10)) return <span className="badge v-expired">expired</span>
+  if (isExpired(expiresOn)) return <span className="badge v-expired">expired</span>
   if (declined) return <span className="badge v-rejected">declined</span>
   return verified ? <span className="badge v-approved">verified</span> : <span className="badge v-pending">not checked</span>
 }

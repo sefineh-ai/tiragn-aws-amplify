@@ -9,6 +9,7 @@ import { fmtTime } from '../../lib/format'
 import type { CaseDetail, Report, Template } from '../../lib/types'
 import { ReportView } from '../CaseDetail'
 import { Viewer } from './Viewer'
+import { Bilingual } from '../../components/Bilingual'
 
 const KEYS = ['clinical_information', 'technique', 'comparison', 'findings', 'impression', 'recommendations'] as const
 const TITLES: Record<string, string> = {
@@ -90,7 +91,7 @@ export function Workspace({ c, reload }: { c: CaseDetail; reload: () => void }) 
           {c.files.filter((f) => f.kind !== 'dicom_upload' && f.upload_status === 'uploaded').map((f) => (
             <button key={f.id} className="link small" onClick={async () => window.open((await get<{ url: string }>(`/cases/${c.id}/files/${f.id}/download`)).url, '_blank', 'noopener')}>Open {f.file_name}</button>
           ))}
-          <div className="card small"><strong>History:</strong> {c.clinical_history || '—'}<br /><strong>Question:</strong> {c.clinical_question || '—'}</div>
+          <div className="card small"><strong>History:</strong> {c.clinical_history ? <Bilingual text={c.clinical_history} tr={c.translations?.clinical_history} /> : '—'}<br /><strong>Question:</strong> {c.clinical_question ? <Bilingual text={c.clinical_question} tr={c.translations?.clinical_question} /> : '—'}</div>
         </div>
         <div className="ws-report card">
           {!report ? (
@@ -98,6 +99,8 @@ export function Workspace({ c, reload }: { c: CaseDetail; reload: () => void }) 
               <h3>Start the report</h3>
               {templates?.map((t) => <button key={t.id} onClick={() => start(t.id)}>{t.name}</button>)}
               <button className="link" onClick={() => start(null)}>Blank report</button>
+              {/* FR-CLM: a case claimed by mistake goes back to the queue without starting a report. */}
+              <button type="button" className="link danger" onClick={() => setReleasing(true)}>Release case</button>
             </div>
           ) : (
             <form className="stack" onSubmit={(e) => { e.preventDefault(); void save() }}>

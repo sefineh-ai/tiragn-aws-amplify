@@ -26,7 +26,7 @@
     this.__tiragnAuth = false
     return open.apply(this, arguments)
   }
-  XMLHttpRequest.prototype.setRequestHeader = function (name, value) {
+  XMLHttpRequest.prototype.setRequestHeader = function (name, _value) {
     if (this.__tiragn && String(name).toLowerCase() === 'authorization') {
       this.__tiragnAuth = true
       return token() ? setHeader.call(this, name, 'Bearer ' + token()) : undefined

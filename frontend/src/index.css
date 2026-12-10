@@ -1330,3 +1330,27 @@ button.primary:disabled { opacity: 0.45; cursor: not-allowed; box-shadow: none; 
 @media (min-width: 600px) { .verify-dl { grid-template-columns: 9rem 1fr; } .verify-dl dt { margin-top: 0; } }
 
 .vbadge { display: inline-block; vertical-align: -3px; margin-left: 0.3rem; flex: none; }
+
+/* Language switch (FR-WEB-10): one button that shows the other language in that language. */
+.lang-switch { display: inline-flex; align-items: center; gap: 0.35rem; background: none; border: 1px solid var(--line); border-radius: 999px; padding: 0.3rem 0.7rem; font: inherit; font-size: 0.875rem; font-weight: 600; color: var(--brand); cursor: pointer; white-space: nowrap; }
+.lang-switch:hover { background: var(--brand-soft, rgba(2, 86, 114, 0.08)); }
+.lang-switch:focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; }
+.lp-nav-actions .lang-switch.lp-nav-link { display: inline-flex; padding: 0.3rem 0.7rem; }
+.auth-top { display: flex; align-items: center; justify-content: space-between; gap: 1rem; }
+.topbar-lang { margin-right: 0.25rem; }
+@media (max-width: 640px) { .topbar-lang { padding: 0.25rem 0.5rem; font-size: 0.8rem; } }
+/* Amharic words run wider than English ones: big headlines step down a size and always wrap. */
+:lang(am) .lp-big { font-size: clamp(1.7rem, 4vw, 2.8rem); max-width: 100%; white-space: normal; overflow-wrap: anywhere; letter-spacing: 0; }
+:lang(am) .landing h1, :lang(am) .landing h2 { letter-spacing: 0; overflow-wrap: anywhere; }
+:lang(am) #problem-title { text-wrap: balance; white-space: normal; font-size: clamp(1.7rem, 4vw, 2.8rem); }
+:lang(am) .lp-solution-title, :lang(am) .lp-h1-line { white-space: normal; }
+
+/* FR-WEB-11: a text and its machine translation side by side, Amharic left and English right. */
+.bilingual { display: grid; grid-template-columns: 1fr 1fr; gap: 0.5rem 1rem; margin: 0.25rem 0; }
+.bi-col { display: flex; flex-direction: column; gap: 0.2rem; min-width: 0; padding: 0.5rem 0.65rem; border: 1px solid var(--line); border-radius: 10px; background: var(--surface, #fff); }
+.bi-col[lang="am"] { font-family: 'Noto Sans Ethiopic', var(--font-body), sans-serif; }
+.bi-label { font-size: 0.72rem; font-weight: 700; letter-spacing: 0.02em; color: var(--text-2); font-family: var(--font-body); }
+.bi-machine { font-weight: 500; }
+.bilingual.compact { gap: 0.35rem; }
+.bilingual.compact .bi-col { padding: 0.3rem 0.5rem; }
+@media (max-width: 560px) { .bilingual { grid-template-columns: 1fr; } }

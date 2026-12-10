@@ -8,6 +8,7 @@ import { get } from './lib/api'
 import type { CaseDetail as Case } from './lib/types'
 import { Landing } from './pages/Landing'
 import { Privacy, Terms } from './pages/Legal'
+import { LangProvider } from './lib/i18n'
 
 // Signed-in screens load on demand, so the public landing page and sign-in download only what they need.
 const named = <K extends string>(load: () => Promise<Record<K, ComponentType>>, name: K) =>
@@ -32,6 +33,7 @@ const Workspace = lazy(() => import('./pages/radiologist/Workspace').then((m) =>
 export default function App() {
   return (
     <AuthProvider>
+      <LangProvider>
       <BrowserRouter>
         <Routes>
           {/* FR-WEB-01: the landing page is public and shown to everyone at /, signed in or not. */}
@@ -45,6 +47,7 @@ export default function App() {
           <Route path="*" element={<Gate />} />
         </Routes>
       </BrowserRouter>
+      </LangProvider>
     </AuthProvider>
   )
 }
@@ -117,5 +120,9 @@ function CaseRoute() {
   if (me.role !== 'radiologist') return <CaseDetail />
   if (error) return <ErrorBox error={error} retry={reload} />
   if (!data) return <Loading />
-  return <Workspace key={data.id + data.status} c={data} reload={reload} />
+  // The workspace starts afresh when the case is signed, released or reassigned, but not when a
+  // claimed case moves to "Being reported" as the report starts: the form already holds that
+  // report, and redrawing it then would drop what the radiologist has just typed.
+  const phase = data.status === 'claimed' || data.status === 'in_review' ? 'reading' : data.status
+  return <Workspace key={`${data.id}:${phase}`} c={data} reload={reload} />
 }

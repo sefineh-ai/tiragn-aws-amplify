@@ -10,6 +10,7 @@ import type { Me } from '../lib/types'
 import { Logo } from '../components/Logo'
 import { Account, ROLE_LABEL } from '../components/Layout'
 import { SiteFooter } from './Legal'
+import { LangSwitch, lang, t } from '../lib/i18n'
 
 const SECTIONS = [
   { id: 'problem', label: 'The problem' },
@@ -33,11 +34,12 @@ const isDay = (h: number) => h >= 8 && h < 20
 export function Landing() {
   const { state, signOut } = useAuth()
   const signedIn = state.status === 'ready' || state.status === 'onboarding' || state.status === 'unverified' || state.status === 'suspended'
-  const appLink = state.status === 'ready' ? APP_LINK[state.me.role] : 'Continue'
+  const appLink = t(state.status === 'ready' ? APP_LINK[state.me.role] : 'Continue')
+  const am = lang() === 'am'
 
   return (
     <div className="landing">
-      <a href="#main" className="lp-skip">Skip to content</a>
+      <a href="#main" className="lp-skip">{t('Skip to content')}</a>
       <NavBar signedIn={signedIn} appLink={appLink} me={state.status === 'ready' ? state.me : null} onSignOut={signOut} />
 
       <section className="lp-hero" aria-labelledby="hero-title">
@@ -48,18 +50,22 @@ export function Landing() {
           />
         </div>
         <div className="lp-hero-inner">
-          <p className="lp-eyebrow">Teleradiology for Ethiopia</p>
-          <h1 id="hero-title"><span className="lp-h1-line">Our <span className="lp-hl">Radiologists</span> read</span> <span className="lp-h1-line">your <S />, day and night.</span></h1>
+          <p className="lp-eyebrow">{t('Teleradiology for Ethiopia')}</p>
+          {am
+            ? <h1 id="hero-title"><span className="lp-h1-line">{hl('*የራዲዮሎጂ ባለሙያዎቻችን*')}</span> <span className="lp-h1-line">{hl('*ምስልዎን* ቀንም ሌሊትም ያነባሉ።')}</span></h1>
+            : <h1 id="hero-title"><span className="lp-h1-line">Our <span className="lp-hl">Radiologists</span> read</span> <span className="lp-h1-line">your <S />, day and night.</span></h1>}
           <p className="lp-lead">
-            Upload your X-ray, CT or MRI <S /> from a hospital, clinic or home. Our radiologists study your case carefully, then send you a signed report. If they find something critical, you also get an email right away.
+            {am
+              ? hl('የኤክስሬይ፣ የሲቲ ወይም የኤምአርአይ *ምስልዎን* ከሆስፒታል፣ ከክሊኒክ ወይም ከቤትዎ ይላኩ። የራዲዮሎጂ ባለሙያዎቻችን ጉዳይዎን በጥንቃቄ መርምረው የተፈረመ ሪፖርት ይልኩልዎታል። አስቸኳይ ነገር ካገኙ ወዲያውኑ ኢሜይልም ይደርስዎታል።')
+              : <>Upload your X-ray, CT or MRI <S /> from a hospital, clinic or home. Our radiologists study your case carefully, then send you a signed report. If they find something critical, you also get an email right away.</>}
           </p>
           {!signedIn && (
             <div className="lp-actions">
-              <Link to="/sign-up" className="button lp-btn-light">Send a Scan</Link>
-              <Link to="/sign-in" className="button lp-btn-outline">Sign in</Link>
+              <Link to="/sign-up" className="button lp-btn-light">{t('Send a Scan')}</Link>
+              <Link to="/sign-in" className="button lp-btn-outline">{t('Sign in')}</Link>
             </div>
           )}
-          <p className="lp-tour-link"><Link to="/tour">Take the tour: follow a 2 a.m. emergency from upload to signed report. No sign-in required.</Link></p>
+          <p className="lp-tour-link"><Link to="/tour">{t('Take the tour: follow a 2 a.m. emergency from upload to signed report. No sign-in required.')}</Link></p>
         </div>
       <Ticker />
       </section>
@@ -68,9 +74,11 @@ export function Landing() {
         {/* The problem (FR-WEB-02). Figures: Mekonen et al., Ethiop J Health Sci 2024 (FR-WEB-03: sourced only). */}
         <section id="problem" className="lp-problem" aria-labelledby="problem-title">
           <div className="lp-wrap">
-            <p className="lp-kicker lp-kicker-light">The problem</p>
+            <p className="lp-kicker lp-kicker-light">{t('The problem')}</p>
             <h2 id="problem-title" className="lp-big">
-              <span className="lp-big-num">One</span> radiologist for every <span className="lp-big-num">350,000</span> people.
+              {am
+                ? <>ለእያንዳንዱ <span className="lp-big-num">350,000</span> ሰው <span className="lp-big-num">አንድ</span> የራዲዮሎጂ ባለሙያ ብቻ።</>
+                : <><span className="lp-big-num">One</span> radiologist for every <span className="lp-big-num">350,000</span> people.</>}
             </h2>
             {/* verbatim from the cited study (FR-WEB-03); its own reference marker "(7)" is left out */}
             <figure className="lp-quote">
@@ -88,57 +96,58 @@ export function Landing() {
         <section id="solution" className="lp-section lp-solution" aria-labelledby="solution-title">
           <div className="lp-wrap">
             <div className="lp-solution-head">
-              <p className="lp-kicker">The solution</p>
-              <h2 id="solution-title" className="lp-solution-title">Send the <S />, <em>not the patient.</em></h2>
+              <p className="lp-kicker">{t('The solution')}</p>
+              {am
+                ? <h2 id="solution-title" className="lp-solution-title">{hl('*ምስሉን* ይላኩ፤')} <em>ታካሚውን አይደለም።</em></h2>
+                : <h2 id="solution-title" className="lp-solution-title">Send the <S />, <em>not the patient.</em></h2>}
             </div>
             <p className="lp-solution-lead">
-              One secure platform connects every waiting <S /> with a qualified radiologist on duty, building a national
-              radiology service from the radiologists who already exist.
+              {am
+                ? hl('አንድ ደህንነቱ የተጠበቀ መድረክ በመጠባበቅ ላይ ያለውን እያንዳንዱን *ምስል* በሥራ ላይ ካለ ብቁ የራዲዮሎጂ ባለሙያ ጋር ያገናኛል፤ ባሉት የራዲዮሎጂ ባለሙያዎች ብሔራዊ የራዲዮሎጂ አገልግሎት ይገነባል።')
+                : <>One secure platform connects every waiting <S /> with our qualified radiologists on duty, building a national
+              radiology service from the radiologists who already exist.</>}
             </p>
             {/* The idea of the headline as a flow: the scan travels, the patient does not. */}
-            <ol className="lp-flow" aria-label="How a Scan reaches our radiologists and the report comes back">
+            <ol className="lp-flow" aria-label={t('How a Scan reaches our radiologists and the report comes back')}>
               <li className="lp-node">
                 <div className="lp-node-icon" aria-hidden="true"><IconScan /></div>
-                <h3>The <S /></h3>
-                <p>Uploaded from a hospital, clinic or home with nothing more than a web browser.</p>
+                <h3>{am ? hl('*ምስሉ*') : <>The <S /></>}</h3>
+                <p>{t('Uploaded from a hospital, clinic or home with nothing more than a web browser.')}</p>
                 <ScanToken />
                 <span className="lp-courier" aria-hidden="true" />
               </li>
               <li className="lp-node lp-node-hub">
                 <div className="lp-node-icon" aria-hidden="true"><img src="/logo-mark-dark.svg" alt="" width={56} height={56} /></div>
-                <h3>Tiragn</h3>
-                <p>Sends it to the radiologist on duty: <b>day cases</b> in Ethiopia, <b>night cases</b> in the United States.</p>
+                <h3>{t('Tiragn')}</h3>
+                <p>{am ? <>በሥራ ላይ ላለው የራዲዮሎጂ ባለሙያ ይልከዋል፦ <b>የቀን ጉዳዮች</b> በኢትዮጵያ፣ <b>የሌሊት ጉዳዮች</b> በአሜሪካ።</> : <>Sends it to our radiologists on duty: <b>day cases</b> in Ethiopia, <b>night cases</b> in the United States.</>}</p>
                 <ScanToken />
               </li>
               <li className="lp-node">
                 <div className="lp-node-icon" aria-hidden="true"><IconLaptop /></div>
-                <h3>The radiologist</h3>
-                <p>Reads it and signs the report from a laptop, wherever they are.</p>
+                <h3>{t('Our radiologists')}</h3>
+                <p>{t('Read it and sign the report from a laptop, wherever they are.')}</p>
               </li>
             </ol>
             <dl className="lp-facts">
-              <Fact value="24 hours" text="Day cases are read in Ethiopia; night cases in the United States." />
-              <Fact value="In minutes" text="An unclaimed Emergency case alerts every eligible radiologist." />
-              <Fact value="1 text message" text="Critical findings reach the referring physician by SMS once the report is signed." />
+              <Fact value={t('24 hours')} text={t('Day cases are read in Ethiopia; night cases in the United States.')} />
+              <Fact value={t('In minutes')} text={t('An unclaimed Emergency case alerts all of our eligible radiologists.')} />
+              <Fact value={t('1 text message')} text={t('Critical findings reach the referring physician by SMS once the report is signed.')} />
             </dl>
           </div>
         </section>
 
         <section id="how" className="lp-section" aria-labelledby="how-title">
           <div className="lp-wrap">
-            <SectionHead id="how-title" kicker="How it works" title="From the scanner to a signed report" />
+            <SectionHead id="how-title" kicker={t('How it works')} title={t('From the scanner to a signed report')} />
             <ol className="lp-steps">
-              <Step n={1} title="Upload" icon={<IconUpload />}>
-                Add DICOM files, a ZIP or photos of the films, and the upload picks up where it stopped if the
-                connection drops.
+              <Step n={1} title={t('Upload')} icon={<IconUpload />}>
+                {t('Add DICOM files, a ZIP or photos of the films, and the upload picks up where it stopped if the connection drops.')}
               </Step>
-              <Step n={2} title="Read" icon={<IconEye />}>
-                The radiologist on duty claims the case and opens the images in a secure viewer, with Emergency cases
-                always at the top of the queue.
+              <Step n={2} title={t('Read')} icon={<IconEye />}>
+                {t('Our radiologist on duty claims the case and opens the images in a secure viewer, with Emergency cases always at the top of the queue.')}
               </Step>
-              <Step n={3} title="Report" icon={<IconDoc />}>
-                The radiologist signs the report, which you download as a PDF and can follow up on by messaging the
-                radiologist.
+              <Step n={3} title={t('Report')} icon={<IconDoc />}>
+                {t('Our radiologist signs the report. You download it as a PDF and can message them with any question.')}
               </Step>
             </ol>
           </div>
@@ -147,23 +156,25 @@ export function Landing() {
         <section id="coverage" className="lp-section lp-tint" aria-labelledby="coverage-title">
           <div className="lp-wrap">
             <div className="lp-cov-head">
-              <p className="lp-kicker">Day and night</p>
+              <p className="lp-kicker">{t('Day and night')}</p>
               <h2 id="coverage-title" className="lp-cov-title">
                 <span className="lp-cov-side lp-cov-day">
-                  <span className="lp-cov-label"><IconSun /> Day cases</span>
-                  <span className="lp-cov-who">Radiologists residing in</span>
-                  <span className="lp-cov-country">Ethiopia</span>
+                  <span className="lp-cov-label"><IconSun /> {t('Day cases')}</span>
+                  <span className="lp-cov-who">{t('Our radiologists in')}</span>
+                  <span className="lp-cov-country">{t('Ethiopia')}</span>
                   <span className="lp-sr">.</span>
                 </span>{' '}
                 <span className="lp-cov-side lp-cov-night">
-                  <span className="lp-cov-label"><IconMoon /> Night cases</span>
-                  <span className="lp-cov-who">Radiologists residing in the</span>
-                  <span className="lp-cov-country">United States</span>
+                  <span className="lp-cov-label"><IconMoon /> {t('Night cases')}</span>
+                  <span className="lp-cov-who">{t('Our radiologists in the')}</span>
+                  <span className="lp-cov-country">{t('United States')}</span>
                   <span className="lp-sr">.</span>
                 </span>
               </h2>
               <p className="lp-cov-text">
-                Night in <em className="et">Ethiopia</em> is day or evening in the <em className="us">United States</em>,<br className="lp-cov-br" /> so every night case is read the same night.
+                {am
+                  ? <>በ<em className="et">ኢትዮጵያ</em> ሌሊት ሲሆን በ<em className="us">አሜሪካ</em> ቀን ወይም ምሽት ነው፤<br className="lp-cov-br" /> ስለዚህ እያንዳንዱ የሌሊት ጉዳይ በዚያው ሌሊት ይነበባል።</>
+                  : <>Night in <em className="et">Ethiopia</em> is day or evening in the <em className="us">United States</em>,<br className="lp-cov-br" /> so every night case is read the same night.</>}
               </p>
             </div>
             <div className="lp-duo">
@@ -172,14 +183,14 @@ export function Landing() {
                   name="day-ethiopia" sizes="(min-width: 900px) 540px, 100vw" width={3840} height={2560}
                   alt="Two clinicians in white coats discuss a Scan shown on a monitor in a bright office."
                 />
-                <figcaption><span className="lp-dot et" aria-hidden="true" /><b>Day cases</b> Read by radiologists in Ethiopia</figcaption>
+                <figcaption><span className="lp-dot et" aria-hidden="true" /><b>{t('Day cases')}</b> {t('Read by our radiologists in Ethiopia')}</figcaption>
               </figure>
               <figure className="lp-photo-card">
                 <Photo
                   name="night-us" sizes="(min-width: 900px) 540px, 100vw" width={3840} height={2160}
                   alt="A doctor works at a computer in a dark office at night."
                 />
-                <figcaption><span className="lp-dot us" aria-hidden="true" /><b>Night cases</b> Read by radiologists in the United States</figcaption>
+                <figcaption><span className="lp-dot us" aria-hidden="true" /><b>{t('Night cases')}</b> {t('Read by our radiologists in the United States')}</figcaption>
               </figure>
             </div>
             <CoverageBar />
@@ -193,11 +204,11 @@ export function Landing() {
               alt="A doctor talks with a patient at his desk while taking his blood pressure."
             />
             <div>
-              <SectionHead id="who-title" kicker="Who it is for" title="Built for the people around each Scan" />
+              <SectionHead id="who-title" kicker={t('Who it is for')} title={t('Built for the people around each Scan')} />
               <ul className="lp-roles">
-                <Role title="Patients" text="Send your own Scan and follow it from upload to signed report." />
-                <Role title="Referring physicians" text="Send Scans for your patients, set the priority, and get critical findings by SMS." />
-                <Role title="Radiologists" text="Read day cases from Ethiopia or night cases from the United States, claiming cases and signing reports on the hours you set." />
+                <Role title={t('Patients')} text={t('Send your own Scan and follow it from upload to signed report.')} />
+                <Role title={t('Referring physicians')} text={t('Send Scans for your patients, set the priority, and get critical findings by SMS.')} />
+                <Role title={t('Radiologists')} text={t('Read day cases from Ethiopia or night cases from the United States, claiming cases and signing reports on the hours you set.')} />
               </ul>
             </div>
           </div>
@@ -210,12 +221,12 @@ export function Landing() {
               alt="Two radiologists review medical images together on computer monitors."
             />
             <div>
-              <SectionHead id="safety-title" kicker="Safety" title="Medical images stay private" />
+              <SectionHead id="safety-title" kicker={t('Safety')} title={t('Medical images stay private')} />
               <ul className="lp-checks">
-                <li><b>Verified radiologists.</b> An administrator checks every medical license before our radiologists can read.</li>
-                <li><b>Two-factor sign-in</b> for every account that wants it.</li>
-                <li><b>Access checked on every image.</b> Only the people on a case can open its images, and every view is logged.</li>
-                <li><b>Signed and sealed.</b> A signed report cannot be changed; corrections are added as dated addenda.</li>
+                <li><b>{t('Verified radiologists.')}</b> {t('An administrator checks every medical license before our radiologists can read.')}</li>
+                <li><b>{t('Two-factor sign-in')}</b> {t('for every account that wants it.')}</li>
+                <li><b>{t('Access checked on every image.')}</b> {t('Only the people on a case can open its images, and every view is logged.')}</li>
+                <li><b>{t('Signed and sealed.')}</b> {t('A signed report cannot be changed; corrections are added as dated addenda.')}</li>
               </ul>
             </div>
           </div>
@@ -224,11 +235,11 @@ export function Landing() {
         {!signedIn && (
           <section className="lp-cta" aria-labelledby="cta-title">
             <div className="lp-wrap">
-              <h2 id="cta-title">Send your first <S /> today.</h2>
-              <p>Create an account as a patient or a referring physician, or apply to join our radiologists with your license.</p>
+              <h2 id="cta-title">{am ? hl('የመጀመሪያ *ምስልዎን* ዛሬ ይላኩ።') : <>Send your first <S /> today.</>}</h2>
+              <p>{t('Create an account as a patient or a referring physician, or apply to join our radiologists with your license.')}</p>
               <div className="lp-actions">
-                <Link to="/sign-up" className="button lp-btn-light">Create account</Link>
-                <Link to="/sign-in" className="button lp-btn-outline">Sign in</Link>
+                <Link to="/sign-up" className="button lp-btn-light">{t('Create account')}</Link>
+                <Link to="/sign-in" className="button lp-btn-outline">{t('Sign in')}</Link>
               </div>
             </div>
           </section>
@@ -243,9 +254,9 @@ export function Landing() {
 /** The promise, as a news-style ticker along the bottom edge of the hero image (FR-WEB-02). Every sentence
  * states something Tiragn does (FR-WEB-03). */
 const TICKER = [
-  'Your Scan doesn’t wait for morning: day cases are read by radiologists in Ethiopia, and night cases by radiologists in the United States.',
-  'An emergency case that no one claims within minutes alerts every eligible radiologist and the administrators at once.',
-  'When a report has a critical finding, the referring physician gets a text message as soon as the radiologist signs it.',
+  'Your Scan doesn’t wait for morning: day cases are read by our radiologists in Ethiopia, and night cases by our radiologists in the United States.',
+  'An emergency case that no one claims within minutes alerts all of our eligible radiologists and the administrators at once.',
+  'When a report has a critical finding, the referring physician gets a text message as soon as our radiologist signs it.',
   'Every report is written and signed by one of our radiologists, whose medical license an administrator has checked.',
   'Upload from a hospital, clinic or home with only a web browser, and the upload picks up where it stopped if the connection drops.',
   'Send the Scan, not the patient: no long trip to Addis Ababa just to get a report on an X-ray, CT or MRI.',
@@ -270,11 +281,11 @@ function Ticker() {
       {/* the sun (day cases) and the moon (night cases) travel along the band; the sun's rays reach up and down the page */}
       <div className="lp-sky" aria-hidden="true"><span className="lp-sun"><span className="lp-sun-rays" /></span><span className="lp-moon" /></div>
       <div className="lp-ticker">
-        <ul className="lp-sr">{TICKER.map((t) => <li key={t}>{t}</li>)}</ul>
+        <ul className="lp-sr">{TICKER.map((s) => <li key={s}>{t(s)}</li>)}</ul>
         <div className="lp-ticker-track" aria-hidden="true" style={seconds ? { animationDuration: `${seconds}s` } : undefined}>
           {[0, 1].map((k) => (
             <span key={k} ref={k === 0 ? group : undefined} className="lp-ticker-group">
-              {TICKER.map((t, i) => <span key={i} className={i % 2 === 0 ? 'lp-ticker-a' : undefined}>{hl(t)}</span>)}
+              {TICKER.map((s, i) => <span key={i} className={i % 2 === 0 ? 'lp-ticker-a' : undefined}>{hl(t(s))}</span>)}
             </span>
           ))}
         </div>
@@ -283,10 +294,13 @@ function Ticker() {
   )
 }
 
-/** "Scan" (the medical image) is always capitalized and highlighted in the accent colour. */
+/** "Scan" (the medical image) is always capitalized and highlighted in the accent color. */
 const S = ({ plural = false }: { plural?: boolean }) => <span className="lp-hl">{plural ? 'Scans' : 'Scan'}</span>
 /** Highlight every "Scan" / "Scans" inside a plain string. */
 function hl(text: string): ReactNode {
+  if (text.includes('*')) { // Amharic: the highlighted word is marked *like this*
+    return text.split(/\*([^*]+)\*/).map((p, i) => (i % 2 ? <span key={i} className="lp-hl">{p}</span> : p))
+  }
   const parts = text.split(/\b(Scans?)\b/)
   return parts.length === 1 ? text : parts.map((p, i) => (i % 2 ? <S key={i} plural={p === 'Scans'} /> : p))
 }
@@ -330,7 +344,7 @@ function NavBar({ signedIn, appLink, me, onSignOut }: { signedIn: boolean; appLi
         <Link to="/" className="lp-logo" onClick={toTop} aria-label="Tiragn home"><Logo /></Link>
         <button
           type="button" className="lp-menu-btn" aria-expanded={open} aria-controls="lp-menu"
-          aria-label={open ? 'Close menu' : 'Open menu'} onClick={() => setOpen((o) => !o)}
+          aria-label={open ? t('Close menu') : t('Open menu')} onClick={() => setOpen((o) => !o)}
         >
           <svg width="24" height="24" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round">
             {open ? <path d="M6 6l12 12M18 6L6 18" /> : <path d="M4 7h16M4 12h16M4 17h16" />}
@@ -340,12 +354,13 @@ function NavBar({ signedIn, appLink, me, onSignOut }: { signedIn: boolean; appLi
           <ul className="lp-links">
             {SECTIONS.map((s) => (
               <li key={s.id}>
-                <a href={`#${s.id}`} onClick={close} className={active === s.id ? 'active' : undefined} aria-current={active === s.id ? 'location' : undefined}>{s.label}</a>
+                <a href={`#${s.id}`} onClick={close} className={active === s.id ? 'active' : undefined} aria-current={active === s.id ? 'location' : undefined}>{t(s.label)}</a>
               </li>
             ))}
           </ul>
           <div className="lp-nav-actions">
-            <Link to="/tour" className="lp-nav-link lp-nav-tour" onClick={close}>Take the tour</Link>
+            <LangSwitch className="lp-nav-link" />
+            <Link to="/tour" className="lp-nav-link lp-nav-tour" onClick={close}>{t('Take the tour')}</Link>
             {signedIn ? (
               <Link to="/home" className="lp-nav-link lp-nav-app" onClick={close}>
                 {appLink}
@@ -353,15 +368,15 @@ function NavBar({ signedIn, appLink, me, onSignOut }: { signedIn: boolean; appLi
               </Link>
             ) : (
               <>
-                <Link to="/sign-in" className="lp-nav-link" onClick={close}>Sign in</Link>
-                <Link to="/sign-up" className="button primary" onClick={close}>Create account</Link>
+                <Link to="/sign-in" className="lp-nav-link" onClick={close}>{t('Sign in')}</Link>
+                <Link to="/sign-up" className="button primary" onClick={close}>{t('Create account')}</Link>
               </>
             )}
           </div>
         </nav>
         {me && (
           <div className="lp-account">
-            <Account name={me.full_name} email={me.email} role={ROLE_LABEL[me.role]} onSignOut={onSignOut} home={{ to: '/home', label: appLink }} />
+            <Account name={me.full_name} email={me.email} role={t(ROLE_LABEL[me.role])} onSignOut={onSignOut} home={{ to: '/home', label: appLink }} />
           </div>
         )}
       </div>
@@ -407,7 +422,7 @@ function Step({ n, title, icon, children }: { n: number; title: string; icon: Re
   return (
     <li className="lp-step">
       <span className="lp-step-icon" aria-hidden="true">{icon}</span>
-      <h3><span className="lp-step-n" aria-hidden="true">{String(n).padStart(2, '0')}</span><span className="lp-sr">Step {n}: </span>{title}</h3>
+      <h3><span className="lp-step-n" aria-hidden="true">{String(n).padStart(2, '0')}</span><span className="lp-sr">{t('Step {n}: ', { n })}</span>{title}</h3>
       <p>{children}</p>
     </li>
   )
@@ -421,22 +436,22 @@ function CoverageBar() {
   return (
     <figure className="lp-coverage" aria-labelledby="cov-cap">
       <figcaption id="cov-cap">
-        <b>Who reads a case, by the hour it arrives</b> <span>Ethiopian time, example schedule</span>
+        <b>{t('Who reads a case, by the hour it arrives')}</b> <span>{t('Ethiopian time, example schedule')}</span>
       </figcaption>
-      <div className="lp-bar" role="img" aria-label="Day cases, 08:00 to 20:00 Ethiopian time, are read by radiologists in Ethiopia. Night cases, 20:00 to 08:00, are read by radiologists in the United States.">
+      <div className="lp-bar" role="img" aria-label={t('Day cases, 08:00 to 20:00 Ethiopian time, are read by radiologists in Ethiopia. Night cases, 20:00 to 08:00, are read by radiologists in the United States.')}>
         {HOURS.map((h) => <span key={h} className={isDay(h) ? 'et' : 'us'} />)}
       </div>
       <div className="lp-ticks" aria-hidden="true"><span>00:00</span><span>06:00</span><span>12:00</span><span>18:00</span><span>24:00</span></div>
       <ul className="lp-legend">
-        <li><span className="lp-dot et" aria-hidden="true" />Day cases: Ethiopia</li>
-        <li><span className="lp-dot us" aria-hidden="true" />Night cases: United States</li>
+        <li><span className="lp-dot et" aria-hidden="true" />{t('Day cases: Ethiopia')}</li>
+        <li><span className="lp-dot us" aria-hidden="true" />{t('Night cases: United States')}</li>
       </ul>
     </figure>
   )
 }
 
 const svg = { width: 26, height: 26, viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor', strokeWidth: 2, strokeLinecap: 'round' as const, strokeLinejoin: 'round' as const }
-/** The scan travelling along the flow: a small DICOM film (animated in CSS, hidden for reduced motion). */
+/** The scan traveling along the flow: a small DICOM film (animated in CSS, hidden for reduced motion). */
 function ScanToken() {
   return (
     <span className="lp-flow-scan" aria-hidden="true">

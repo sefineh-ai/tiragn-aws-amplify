@@ -3,6 +3,7 @@ import { useRef, useState } from 'react'
 import { ApiError } from '../lib/api'
 import { fmtBytes } from '../lib/format'
 import { kindFor, uploadFile, type Progress } from '../lib/upload'
+import { t } from '../lib/i18n'
 
 interface Item { file: File; progress: Progress; result?: string; error?: string; ctrl?: AbortController }
 
@@ -20,11 +21,11 @@ export function Uploader({ caseId, onChange }: { caseId: string; onChange: () =>
     update(file, { ctrl, error: undefined, progress: { sent: 0, total: file.size, state: 'uploading' } })
     try {
       const out = await uploadFile(caseId, file, (p) => update(file, { progress: p }), ctrl.signal)
-      update(file, { result: out.status === 'rejected' ? `Rejected: ${out.rejection_reason}` : 'Uploaded', ctrl: undefined })
+      update(file, { result: out.status === 'rejected' ? `${t('Rejected')}: ${out.rejection_reason}` : t('Uploaded'), ctrl: undefined })
       onChange()
     } catch (e) {
       if (ctrl.signal.aborted) return update(file, { progress: { sent: 0, total: file.size, state: 'paused' }, ctrl: undefined })
-      update(file, { error: e instanceof ApiError ? e.message : 'Upload stopped. Your progress is saved: press Resume.',
+      update(file, { error: e instanceof ApiError ? e.message : t('Upload stopped. Your progress is saved: press Resume.'),
         progress: { sent: 0, total: file.size, state: 'failed' }, ctrl: undefined })
     }
   }
@@ -46,9 +47,9 @@ export function Uploader({ caseId, onChange }: { caseId: string; onChange: () =>
         onDrop={(e) => { e.preventDefault(); setDrag(false); void dropped(e.dataTransfer).then(add) }}
         onClick={() => input.current?.click()} role="button" tabIndex={0}
         onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') input.current?.click() }}>
-        <strong>Add Scans or documents</strong>
-        <span className="muted small">DICOM files, a study folder or a ZIP, JPEG/PNG photos of films, PDF referral letters. Uploads resume if your connection drops.</span>
-        <span className="small">or <button type="button" className="link" onClick={(e) => { e.stopPropagation(); folder.current?.click() }}>choose a whole folder</button></span>
+        <strong>{t('Add Scans or documents')}</strong>
+        <span className="muted small">{t('DICOM files, a study folder or a ZIP, JPEG/PNG photos of films, PDF referral letters. Uploads resume if your connection drops.')}</span>
+        <span className="small">{t('or')} <button type="button" className="link" onClick={(e) => { e.stopPropagation(); folder.current?.click() }}>{t('choose a whole folder')}</button></span>
         <input ref={folder} type="file" hidden multiple {...{ webkitdirectory: '' }}
           onChange={(e) => { add(e.target.files); e.target.value = '' }} />
         <input ref={input} type="file" multiple hidden accept=".dcm,.zip,application/dicom,application/zip,image/jpeg,image/png,application/pdf"
@@ -62,12 +63,12 @@ export function Uploader({ caseId, onChange }: { caseId: string; onChange: () =>
               <li key={`${it.file.name}-${it.file.lastModified}`}>
                 <div className="row between">
                   <span className="ellipsis">{it.file.name} <span className="muted small">{fmtBytes(it.file.size)} · {kindFor(it.file).replace('_upload', '')}</span></span>
-                  {it.ctrl ? <button className="link small" onClick={() => it.ctrl?.abort()}>Pause</button>
-                    : !it.result && <button className="link small" onClick={() => run(it.file)}>Resume</button>}
+                  {it.ctrl ? <button className="link small" onClick={() => it.ctrl?.abort()}>{t('Pause')}</button>
+                    : !it.result && <button className="link small" onClick={() => run(it.file)}>{t('Resume')}</button>}
                 </div>
-                <progress max={100} value={it.result ? 100 : pct} aria-label={`${it.file.name} upload progress`} />
-                <span className={`small ${it.result?.startsWith('Rejected') || it.error ? 'error' : 'muted'}`}>
-                  {it.result ?? it.error ?? (it.progress.state === 'retrying' ? 'Connection slow, retrying…' : it.progress.state === 'paused' ? 'Paused' : `${pct}%`)}
+                <progress max={100} value={it.result ? 100 : pct} aria-label={`${it.file.name}: ${t('upload progress')}`} />
+                <span className={`small ${it.result?.startsWith(t('Rejected')) || it.error ? 'error' : 'muted'}`}>
+                  {it.result ?? it.error ?? (it.progress.state === 'retrying' ? t('Connection slow, retrying…') : it.progress.state === 'paused' ? t('Paused') : `${pct}%`)}
                 </span>
               </li>
             )
