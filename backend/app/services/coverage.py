@@ -166,3 +166,31 @@ def coverage_by_hour(
 
 def next_day(d: date) -> date:
     return d + timedelta(days=1)
+
+
+def gaps_ahead(db: Session, start: date, days: int, tz_name: str) -> list[tuple[date, list[tuple[int, int]]]]:
+    """Hours with nobody on duty over the next `days` days, as [start, end) hour ranges per day
+    in `tz_name` (Ethiopian time). Days with full coverage are left out."""
+    out: list[tuple[date, list[tuple[int, int]]]] = []
+    for i in range(days):
+        day = start + timedelta(days=i)
+        uncovered = [h["hour"] for h in coverage_by_hour(db, day, tz_name) if h["uncovered"]]
+        ranges: list[tuple[int, int]] = []
+        for h in uncovered:
+            assert isinstance(h, int)
+            if ranges and ranges[-1][1] == h:
+                ranges[-1] = (ranges[-1][0], h + 1)
+            else:
+                ranges.append((h, h + 1))
+        if ranges:
+            out.append((day, ranges))
+    return out
+
+
+def describe_gaps(gaps: list[tuple[date, list[tuple[int, int]]]]) -> str:
+    """One line per day, e.g. "Tue 15 Dec: 02:00-05:00, 22:00-24:00"."""
+    lines = []
+    for day, ranges in gaps:
+        spans = ", ".join(f"{a:02d}:00-{b:02d}:00" for a, b in ranges)
+        lines.append(f"{day.strftime('%a')} {day.day} {day.strftime('%b')}: {spans}")
+    return "\n".join(lines)

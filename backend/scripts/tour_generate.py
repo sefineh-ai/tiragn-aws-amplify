@@ -111,8 +111,8 @@ SPEC = [
         7,
         39,
         None,
-        "Coughed up blood twice this evening and is short of breath.",
-        "Is there a serious cause in the lungs?",
+        "ዛሬ ምሽት ሁለት ጊዜ ደም አስሏል፤ ትንፋሽም ያጥረዋል።",  # in Amharic (FR-WEB-11)
+        "በሳንባው ላይ ከባድ ችግር አለ?",
     ),
     (
         "waiting-urgent-ct",

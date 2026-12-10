@@ -3,6 +3,7 @@ AC-01, AC-03, AC-05, AC-06, AC-09; FR-AUTH-08, FR-SUB, FR-Q, FR-CLM, FR-RPT."""
 
 from __future__ import annotations
 
+import json
 import uuid
 
 import pytest
@@ -156,7 +157,7 @@ def test_full_case_lifecycle(client, make_user, sent, reauth_ok):
     assert client.get(f"/api/v1/cases/{case['id']}", headers=patient.headers).json()["status"] == "amended"
 
 
-def test_signing_without_two_factor(client, make_user, monkeypatch):
+def test_signing_without_two_factor(client, make_user, monkeypatch, capsys):
     from app.routers import reports
 
     monkeypatch.setattr(reports, "reauthenticate", lambda *a, **k: ReauthResult(two_factor_enabled=False))
@@ -175,6 +176,11 @@ def test_signing_without_two_factor(client, make_user, monkeypatch):
         json={"password": "x" * 12},
     )
     assert r.status_code == 200, r.text  # password only: two-factor is optional
+    # the turnaround reaches CloudWatch as a metric (embedded metric format), with no patient data
+    emf = [json.loads(x) for x in capsys.readouterr().out.splitlines() if '"_aws"' in x]
+    assert len(emf) == 1
+    assert emf[0]["_aws"]["CloudWatchMetrics"][0]["Dimensions"] == [["Environment", "Shift"]]
+    assert emf[0]["Shift"] in ("day", "night") and emf[0]["ReportTurnaroundMinutes"] >= 0
 
 
 def test_physician_submits_for_patient_and_both_see_case(client, make_user):

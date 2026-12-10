@@ -8,6 +8,7 @@ from __future__ import annotations
 import json
 import logging
 import sys
+import time
 from datetime import UTC, datetime
 
 _FORBIDDEN = {"patient_name", "patient_dob", "name", "full_name", "email", "phone", "password", "token"}
@@ -44,3 +45,24 @@ def configure_logging(level: str = "INFO") -> None:
 
 
 log = logging.getLogger("tiragn")
+
+
+def metric(name: str, value: float, unit: str = "None", **dimensions: str) -> None:
+    """Publish one CloudWatch metric in the Tiragn namespace through the embedded metric format:
+    a JSON line on stdout that CloudWatch Logs turns into a metric, with no API call. Dimensions
+    are never patient data. Each dimension value adds a metric (the free tier covers ten)."""
+    line = {
+        "_aws": {
+            "Timestamp": int(time.time() * 1000),
+            "CloudWatchMetrics": [
+                {
+                    "Namespace": "Tiragn",
+                    "Dimensions": [sorted(dimensions)],
+                    "Metrics": [{"Name": name, "Unit": unit}],
+                }
+            ],
+        },
+        **dimensions,
+        name: value,
+    }
+    print(json.dumps(line), flush=True)

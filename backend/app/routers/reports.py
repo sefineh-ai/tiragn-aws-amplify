@@ -12,13 +12,15 @@ from sqlalchemy.orm import Session
 from app import audit
 from app.access import Relation, load_case_for
 from app.auth import client_ip, get_current_user, reauthenticate, require_roles
-from app.db import get_session
+from app.config import get_settings
+from app.db import after_commit, get_session
 from app.errors import ApiError, conflict, not_found
+from app.logging import metric
 from app.models import Addendum, Case, Report, ReportTemplate, User
 from app.routers.cases import report_out
 from app.schemas import AddendumIn, ReportCreateIn, ReportOut, ReportUpdateIn, SignIn, TemplateOut
 from app.services import cases as svc
-from app.services import queue, reports, scheduler, storage
+from app.services import metrics, queue, reports, scheduler, signing, storage, translation
 
 router = APIRouter(tags=["reports"])
 Radiologist = Depends(require_roles("radiologist"))
@@ -83,9 +85,11 @@ def create_report(
         existing.radiologist_id = user.id
         db.flush()
         _draft_saved(db, case, user, existing, request)
-        return report_out(db, existing)  # type: ignore[return-value]
+        return report_out(db, existing, translate=False)  # type: ignore[return-value]
     template = db.get(ReportTemplate, body.template_id) if body.template_id else None
-    sections = reports.initial_sections(template.sections if template else [], case.clinical_history)
+    # FR-WEB-11: the report is written in English, so a history written in Amharic starts translated.
+    history = translation.english(db, case, "clinical_history", case.clinical_history)
+    sections = reports.initial_sections(template.sections if template else [], history)
     report = Report(
         case_id=case.id,
         radiologist_id=user.id,
@@ -96,7 +100,7 @@ def create_report(
     db.flush()
     db.refresh(report)
     _draft_saved(db, case, user, report, request)
-    return report_out(db, report)  # type: ignore[return-value]
+    return report_out(db, report, translate=False)  # type: ignore[return-value]
 
 
 def _draft_saved(db: Session, case: Case, user: User, report: Report, request: Request) -> None:
@@ -133,7 +137,7 @@ def save_report(
     report.critical_finding = body.critical_finding
     db.flush()
     _draft_saved(db, case, user, report, request)
-    return report_out(db, report)  # type: ignore[return-value]
+    return report_out(db, report, translate=False)  # type: ignore[return-value]
 
 
 @router.post("/reports/{report_id}/sign", response_model=ReportOut)
@@ -153,6 +157,7 @@ def sign_report(
     reauthenticate(user.email, body.password, body.totp_code)  # TOTP too, when it is on
     signed_at = datetime.now(UTC).replace(microsecond=0)
     report.content_sha256 = reports.report_hash(report, signed_at)
+    report.kms_signature, report.kms_key_id = signing.sign_digest(report.content_sha256)
     report.signed_at = signed_at
     report.status = "signed"
     db.flush()
@@ -171,7 +176,12 @@ def sign_report(
         details={"critical": report.critical_finding, "sha256": report.content_sha256},
     )
     queue.enqueue_pdf(db, "report", str(report.id))  # PDF, then email/SMS (FR-RPT-06, FR-NTF-01)
-    return report_out(db, report)  # type: ignore[return-value]
+    if case.submitted_at and case.tour_key is None:
+        # Turnaround as a CloudWatch metric by shift, so night can be compared with day (CLAUDE.md "Impact").
+        minutes = round((signed_at - case.submitted_at).total_seconds() / 60, 1)
+        env, shift = get_settings().environment, metrics.shift_of(case.submitted_at)
+        after_commit(db, lambda: metric("ReportTurnaroundMinutes", minutes, Environment=env, Shift=shift))
+    return report_out(db, report, translate=False)  # type: ignore[return-value]
 
 
 @router.post("/reports/{report_id}/addenda", response_model=ReportOut, status_code=201)
@@ -202,6 +212,7 @@ def add_addendum(
     signed_at = datetime.now(UTC).replace(microsecond=0)
     add.signed_at = signed_at
     add.content_sha256 = reports.addendum_hash(add, signed_at)
+    add.kms_signature, add.kms_key_id = signing.sign_digest(add.content_sha256)
     db.add(add)
     db.flush()
     svc.transition(db, case, "amended", user.id)
@@ -215,7 +226,7 @@ def add_addendum(
         ip=client_ip(request),
     )
     queue.enqueue_pdf(db, "addendum", str(report.id), str(add.id))
-    return report_out(db, report)  # type: ignore[return-value]
+    return report_out(db, report, translate=False)  # type: ignore[return-value]
 
 
 @router.get("/reports/{report_id}/pdf")

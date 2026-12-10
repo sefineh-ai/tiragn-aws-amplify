@@ -6,8 +6,17 @@
   sets up two-factor sign-in at their first sign-in (FR-AUTH-05).
 - `{"ops": "notification_stats"}`: notification counts of the last 14 days by type, channel and status.
 - `{"ops": "tour_pdfs"}`: redraw the signed PDFs of the judge-tour reports with the current layout.
+- `{"ops": "sign_reports"}`: add the AWS KMS signature to signed reports and addenda made before
+  report signatures existed (each fingerprint is checked first; nothing else changes).
+- `{"ops": "tour_text"}`: bring the history and question of existing judge-tour cases up to
+  `tour_data.py` and make their translations (the 2 a.m. referral is written in Amharic).
+- `{"ops": "images_status"}`: read-only; the cases whose images the image store no longer has.
+- `{"ops": "restore_images", "case_number": ...}`: re-import one case's images from their source
+  (TCIA for tour cases, the S3 upload otherwise) with the same UIDs (app/services/images.py).
 - `{"ops": "demo_accounts", "password": ...}`: create or restore the shared demo accounts
   (administrator, radiologist, referring physician) with this password (`app/services/demo.py`).
+- `{"ops": "test_accounts", "password": ...}`: the same for the end-to-end test's own radiologist
+  and physician (`demo.TEST_ACCOUNTS`); refused in production.
 """
 
 from __future__ import annotations
@@ -20,8 +29,8 @@ from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from app import audit
-from app.models import Case, Notification, Report, User
-from app.services import queue, signin_admin
+from app.models import Addendum, Case, Notification, Report, User
+from app.services import queue, reports, signin_admin, signing
 
 
 def list_admins(db: Session) -> dict[str, Any]:
@@ -72,10 +81,28 @@ def run(db: Session, event: dict[str, Any]) -> dict[str, Any]:
         return notification_stats(db)
     if op == "tour_pdfs":
         return tour_pdfs(db)
+    if op == "sign_reports":
+        return sign_reports(db)
+    if op == "tour_text":
+        from app.services import tour
+
+        return tour.refresh_text(db)
+    if op == "images_status":
+        from app.services import images
+
+        return images.status(db)
+    if op == "restore_images":
+        from app.services import images
+
+        return images.restore(db, str(event.get("case_number") or ""))
     if op == "demo_accounts":
         from app.services import demo
 
         return demo.ensure(db, str(event.get("password") or ""))
+    if op == "test_accounts":
+        from app.services import demo
+
+        return demo.ensure_test_accounts(db, str(event.get("password") or ""))
     return {"error": f"unknown operator command: {op}"}
 
 
@@ -123,3 +150,25 @@ def tour_pdfs(db: Session) -> dict[str, Any]:
     for rid in ids:
         queue.enqueue_pdf(db, "report", str(rid), redraw=True)
     return {"queued": len(ids), "reapproved": reapproved}
+
+
+def sign_reports(db: Session) -> dict[str, Any]:
+    """FR-SEC-12: sign the fingerprints of reports and addenda signed before KMS signatures existed.
+    A fingerprint that no longer matches its content is never signed; it is counted instead."""
+    if not signing.key_id():
+        return {"error": "no report signing key is configured"}
+    signed = mismatched = 0
+    for r in db.scalars(select(Report).where(Report.status == "signed", Report.kms_signature.is_(None))):
+        if not reports.verify(r):
+            mismatched += 1
+            continue
+        r.kms_signature, r.kms_key_id = signing.sign_digest(r.content_sha256 or "")
+        signed += 1
+    for a in db.scalars(select(Addendum).where(Addendum.kms_signature.is_(None))):
+        if not reports.verify_addendum(a):
+            mismatched += 1
+            continue
+        a.kms_signature, a.kms_key_id = signing.sign_digest(a.content_sha256)
+        signed += 1
+    audit.record(db, None, "reports.kms_signed", details={"signed": signed, "mismatched": mismatched})
+    return {"signed": signed, "mismatched": mismatched}

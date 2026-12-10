@@ -6,7 +6,7 @@ from __future__ import annotations
 import json
 import threading
 import uuid
-from datetime import date, timedelta
+from datetime import UTC, datetime, timedelta
 
 from conftest import queued_case
 from sqlalchemy import text
@@ -219,11 +219,11 @@ def test_license_check_suspends_and_warns(make_user, engine):
     with engine.begin() as c:
         c.execute(
             text("update licenses set expires_on = :d where radiologist_id = :i"),
-            {"d": date.today() - timedelta(days=1), "i": expired.id},
+            {"d": datetime.now(UTC).date() - timedelta(days=1), "i": expired.id},
         )
         c.execute(
             text("update licenses set expires_on = :d where radiologist_id = :i"),
-            {"d": date.today() + timedelta(days=10), "i": soon.id},
+            {"d": datetime.now(UTC).date() + timedelta(days=10), "i": soon.id},
         )
     assert timers.handler({"timer": "license_check"}, None) == {"expired": 1, "warned": 1}
     assert timers.handler({"timer": "license_check"}, None) == {"expired": 0, "warned": 0}

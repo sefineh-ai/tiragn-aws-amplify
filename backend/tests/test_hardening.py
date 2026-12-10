@@ -4,7 +4,7 @@ was declared, suspension releases claims, two-factor and license checks run on t
 from __future__ import annotations
 
 import uuid
-from datetime import date, timedelta
+from datetime import UTC, datetime, timedelta
 
 import boto3
 from conftest import CASE, PNG, queued_case
@@ -109,7 +109,7 @@ def test_expired_license_closes_the_queue_at_once(client, make_user, engine):
     with engine.begin() as c:
         c.execute(
             text("update licenses set expires_on = :d where radiologist_id = :u"),
-            {"d": date.today() - timedelta(days=1), "u": rad.id},
+            {"d": datetime.now(UTC).date() - timedelta(days=1), "u": rad.id},
         )
     assert client.get("/api/v1/queue", headers=rad.headers).json()["error"]["code"] == "license_expired"
 

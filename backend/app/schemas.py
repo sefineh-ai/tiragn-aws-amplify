@@ -44,6 +44,7 @@ class MeUpdate(BaseModel):
     full_name: Str200 | None = None
     phone: Phone | None = None
     timezone: str | None = None
+    language: Literal["en", "am"] | None = None  # FR-WEB-10
 
     @field_validator("timezone")
     @classmethod
@@ -59,6 +60,7 @@ class UserOut(Out):
     role: str
     status: str
     timezone: str
+    language: str = "en"
     created_at: datetime
 
 
@@ -104,7 +106,7 @@ CredentialKind = Literal["license", "qualification", "cv"]
 
 
 class LicenseIn(BaseModel):
-    """FR-VER-01: a practising license, a qualification (degree, specialty certificate, MSc,
+    """FR-VER-01: a practicing license, a qualification (degree, specialty certificate, MSc,
     PhD) or a CV, each with its scan."""
 
     kind: CredentialKind = "license"
@@ -283,6 +285,7 @@ class CaseOut(CaseSummaryOut):
     history: list[HistoryOut] = []
     my_relations: list[str] = []
     claim: ClaimOut | None = None
+    translations: dict[str, dict[str, str]] = {}  # FR-WEB-11: field -> {"lang", "text"}
     report: ReportOut | None = None
 
 
@@ -347,6 +350,7 @@ class AddendumOut(Out):
     signed_at: datetime
     content_sha256: str
     radiologist_id: uuid.UUID
+    translations: dict[str, dict[str, str]] = {}  # FR-WEB-11: field -> {"lang", "text"}
 
 
 class ReportOut(Out):
@@ -363,6 +367,7 @@ class ReportOut(Out):
     integrity_ok: bool = True
     addenda: list[AddendumOut] = []
     radiologist: dict[str, Any] | None = None
+    translations: dict[str, dict[str, str]] = {}  # FR-WEB-11: field -> {"lang", "text"}
 
 
 # ---------------------------------------------------------------- messages / notifications
@@ -381,6 +386,7 @@ class MessageOut(Out):
     sender_role: str = ""
     body: str
     attachment_file_id: uuid.UUID | None
+    translations: dict[str, dict[str, str]] = {}  # FR-WEB-11: field -> {"lang", "text"}
     attachment_name: str | None = None
     attachment_mime: str | None = None
     created_at: datetime

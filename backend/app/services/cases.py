@@ -134,13 +134,37 @@ def arm_escalation(db: Session, case: Case) -> None:
 
 
 def queue_summary(db: Session, case: Case) -> dict[str, object]:
-    """Queue row without patient identity (FR-SEC-01: no patient name before claim)."""
-    from app.models import CaseStudy
+    """One queue row, for the real-time push after a claim or requeue (stored translations only)."""
+    return queue_summaries(db, [case], translate=False)[0]
 
-    images = db.scalar(
-        select(func.coalesce(func.sum(CaseStudy.instance_count), 0)).where(CaseStudy.case_id == case.id)
+
+def queue_summaries(db: Session, cases: list[Case], *, translate: bool) -> list[dict[str, object]]:
+    """Queue rows without patient identity (FR-SEC-01: no patient name before claim), in three
+    queries whatever the number of cases. Only the queue page itself (`translate=True`) may call
+    Amazon Translate, within one time budget for the whole page."""
+    from app.models import CaseStudy
+    from app.services import translation
+
+    if not cases:
+        return []
+    found = translation.for_cases(
+        db,
+        [(c, [translation.Item("case", c.id, "clinical_question", c.clinical_question)]) for c in cases],
+        create=translate,
+    )
+    images = dict(
+        db.execute(
+            select(CaseStudy.case_id, func.coalesce(func.sum(CaseStudy.instance_count), 0))
+            .where(CaseStudy.case_id.in_([c.id for c in cases]))
+            .group_by(CaseStudy.case_id)
+        ).all()
     )
     ts = now()
+    return [_queue_row(c, images.get(c.id, 0), found, ts) for c in cases]
+
+
+def _queue_row(case: Case, images: int, found: dict, ts: datetime) -> dict[str, object]:
+    question = {k: v for k, v in found.items() if k[1] == case.id}
     return {
         "id": str(case.id),
         "case_number": case.case_number,
@@ -150,6 +174,7 @@ def queue_summary(db: Session, case: Case) -> dict[str, object]:
         "subspecialty": case.subspecialty,
         "image_count": int(images or 0),
         "clinical_question": case.clinical_question,
+        "translations": {k[2]: v for k, v in question.items()},  # FR-WEB-11
         "queued_at": case.queued_at.isoformat() if case.queued_at else None,
         "minutes_waiting": int((ts - (case.queued_at or ts)).total_seconds() // 60),
         "target_due_at": case.target_due_at.isoformat() if case.target_due_at else None,

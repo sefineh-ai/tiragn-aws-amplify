@@ -137,3 +137,29 @@ def test_two_factor_turned_on_behind_the_apps_back_is_turned_off_again(accounts,
     on.add(users["radiologist"][1])
     monkeypatch.setattr(signin_admin, "turn_off_two_factor", lambda sub: False)
     assert timers.handler({"timer": "sweep"}, None)["demo_two_factor_reset"] == -1
+
+
+def test_end_to_end_test_has_its_own_accounts_outside_coverage(accounts, monkeypatch):
+    """The browser test's cases never land in the judges' demo accounts, and its radiologist
+    (no shifts) never counts toward coverage or gets queue alerts. Refused in production."""
+    from app.config import get_settings
+    from app.models import AvailabilityWindow
+    from app.services import coverage
+
+    with dbm.session_scope() as db:
+        out = operator.run(db, {"ops": "test_accounts", "password": PASSWORD})
+    assert out == {"accounts": ["e2e-radiologist@tiragn.com.et", "e2e-physician@tiragn.com.et"]}
+    with dbm.session_scope() as db:
+        rad = db.scalars(select(User).where(User.email == "e2e-radiologist@tiragn.com.et")).one()
+        prof = db.get(RadiologistProfile, rad.id)
+        assert prof is not None and prof.verification_status == "approved"
+        windows = db.scalars(
+            select(AvailabilityWindow).where(AvailabilityWindow.radiologist_id == rad.id)
+        ).all()
+        assert windows == [] and rad.id not in {r.user_id for r in coverage.on_duty(db)}
+        assert not demo.is_demo(rad)  # its own account, not one of the shared ones
+    monkeypatch.setattr(get_settings(), "environment", "production")
+    with dbm.session_scope() as db:
+        assert operator.run(db, {"ops": "test_accounts", "password": PASSWORD}) == {
+            "error": "test accounts are for preview only"
+        }

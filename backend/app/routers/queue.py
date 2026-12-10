@@ -48,7 +48,10 @@ def get_queue(
     rows = [c for c in db.scalars(stmt) if coverage.matches_case(me, c.modality, c.subspecialty)]
     rows.sort(key=lambda c: (svc.PRIORITY_ORDER.get(c.priority, 9), c.queued_at or c.created_at))
     on_duty_ids = {r.user_id for r in coverage.on_duty(db)}
-    return {"on_duty": user.id in on_duty_ids, "cases": [svc.queue_summary(db, c) for c in rows]}
+    return {
+        "on_duty": user.id in on_duty_ids,
+        "cases": svc.queue_summaries(db, rows, translate=True),
+    }
 
 
 @router.post("/cases/{case_id}/claim", response_model=ClaimOut, status_code=201)

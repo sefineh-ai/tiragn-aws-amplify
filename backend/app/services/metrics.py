@@ -15,11 +15,18 @@ from zoneinfo import ZoneInfo
 from sqlalchemy import text
 from sqlalchemy.orm import Session
 
+from app import settings_store
 from app.config import get_settings
 from app.services import coverage
 
 _TAT = "extract(epoch from (c.reported_at - c.submitted_at)) / 60.0"
 DAY_START_HOUR, DAY_END_HOUR = 8, 20  # Ethiopian time; night is the rest
+
+
+def shift_of(ts: datetime) -> str:
+    """'day' (08:00-20:00 Ethiopian time, read in Ethiopia) or 'night' (read in the United States)."""
+    hour = ts.astimezone(ZoneInfo(get_settings().clinical_timezone)).hour
+    return "day" if DAY_START_HOUR <= hour < DAY_END_HOUR else "night"
 
 
 def _stats(row: Any) -> dict[str, Any]:
@@ -67,15 +74,25 @@ def dashboard(db: Session, start: date, end: date, *, tour: bool = False) -> dic
         else {"hour": h, "count": 0, "median_minutes": None, "p90_minutes": None}
         for h in range(24)
     ]
+    # Night cases differ from day cases in their mix of priorities, so the fair comparison is the
+    # share of each that was reported within its own priority's target (CLAUDE.md "Impact").
+    targets = settings_store.get(db, "target_turnaround_minutes") or {}
     day_night = {
-        r.shift: _stats(r)
+        r.shift: {**_stats(r), "within_target": int(r.on_time or 0)}
         for r in db.execute(
             text(
                 f"select case when extract(hour from c.submitted_at at time zone :tz) >= :day_start "
                 f"and extract(hour from c.submitted_at at time zone :tz) < :day_end "
-                f"then 'day' else 'night' end shift, {pct} {reported} group by 1"
+                f"then 'day' else 'night' end shift, {pct}, "
+                f"count(*) filter (where {_TAT} <= case c.priority when 'emergency' then :t_emergency "
+                f"when 'urgent' then :t_urgent else :t_routine end) on_time {reported} group by 1"
             ),
-            {**params, "day_start": DAY_START_HOUR, "day_end": DAY_END_HOUR},
+            {
+                **params,
+                "day_start": DAY_START_HOUR,
+                "day_end": DAY_END_HOUR,
+                **{f"t_{p}": float(targets.get(p) or 0) for p in ("emergency", "urgent", "routine")},
+            },
         )
     }
     per_day = [
@@ -130,7 +147,9 @@ def dashboard(db: Session, start: date, end: date, *, tour: bool = False) -> dic
             },
             "by_hour_of_submission": by_hour,
             "day_vs_night": {
-                s: day_night.get(s, {"count": 0, "median_minutes": None, "p90_minutes": None})
+                s: day_night.get(
+                    s, {"count": 0, "median_minutes": None, "p90_minutes": None, "within_target": 0}
+                )
                 for s in ("day", "night")
             },
         },

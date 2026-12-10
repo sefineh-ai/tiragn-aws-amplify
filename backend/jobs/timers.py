@@ -5,6 +5,7 @@ Events:
 - {"timer": "claim", "claim_id": ...}       one-time, at the claim's expiry
 - {"timer": "sweep"}                        recurring safety net for missed timers
 - {"timer": "license_check"}                daily: suspend expired licenses, warn 30 days ahead
+- {"timer": "coverage_check"}               daily: warn administrators about uncovered hours ahead
 Every action re-checks the database, so late or repeated firings do nothing harmful.
 """
 
@@ -14,15 +15,17 @@ import logging
 import uuid
 from datetime import UTC, date, datetime, timedelta
 from typing import Any
+from zoneinfo import ZoneInfo
 
 from sqlalchemy import select
 
 from app import audit
+from app.config import get_settings
 from app.db import session_scope
 from app.logging import configure_logging
 from app.models import License, RadiologistProfile, User
 from app.services import cases as svc
-from app.services import demo, licenses, notify, tour
+from app.services import coverage, demo, licenses, notify, tour
 
 configure_logging()
 log = logging.getLogger("tiragn.timers")
@@ -79,6 +82,38 @@ def license_check(today: date | None = None) -> dict[str, int]:
     return {"expired": expired, "warned": warned}
 
 
+COVERAGE_DAYS_AHEAD = 7
+
+
+def coverage_check(today: date | None = None) -> dict[str, int]:
+    """FR-SHF-06: every evening, tell the administrators about any hour in the next seven days
+    (Ethiopian time) with no radiologist on duty, while there is still time to fill it."""
+    tz = get_settings().clinical_timezone
+    today = today or datetime.now(UTC).astimezone(ZoneInfo(tz)).date()
+    with session_scope() as db:
+        gaps = coverage.gaps_ahead(db, today + timedelta(days=1), COVERAGE_DAYS_AHEAD, tz)
+        if not gaps:
+            return {"days_with_gaps": 0, "admins": 0}
+        hours = sum(b - a for _, ranges in gaps for a, b in ranges)
+        body = (
+            f"{hours} hour{'s' if hours != 1 else ''} in the next {COVERAGE_DAYS_AHEAD} days "
+            "have no radiologist on duty (Addis Ababa time):\n"
+            + coverage.describe_gaps(gaps)
+            + "\nAsk our radiologists to add these hours to their schedules."
+        )
+        admins = db.scalars(select(User).where(User.role == "admin", User.status == "active")).all()
+        for admin in admins:
+            notify.notify(
+                db,
+                admin,
+                "coverage.gap",
+                "Hours with nobody on duty this week",
+                body,
+                dedupe=f"coverage_gap:{today.isoformat()}",
+            )
+    return {"days_with_gaps": len(gaps), "admins": len(admins)}
+
+
 def handler(event: dict[str, Any], _context: Any) -> dict[str, Any]:
     timer = event.get("timer")
     if timer == "escalation":
@@ -90,6 +125,8 @@ def handler(event: dict[str, Any], _context: Any) -> dict[str, Any]:
             result = {"expired": svc.expire_claim(db, uuid.UUID(str(event["claim_id"])))}
     elif timer == "license_check":
         result = license_check()
+    elif timer == "coverage_check":
+        result = coverage_check()
     else:
         with session_scope() as db:
             result = svc.sweep_timers(db)

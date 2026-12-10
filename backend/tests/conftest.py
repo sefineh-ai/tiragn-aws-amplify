@@ -12,7 +12,7 @@ from __future__ import annotations
 import os
 import time
 import uuid
-from datetime import UTC, date, datetime, timedelta
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from urllib.parse import urlparse
 
@@ -31,6 +31,7 @@ os.environ.update(
     TIRAGN_S3_BUCKET="tiragn-test",
     TIRAGN_SCHEDULER_BACKEND="none",
     TIRAGN_NOTIFY_BACKEND="log",
+    TIRAGN_TRANSLATE_BACKEND="none",
     TIRAGN_INGEST_QUEUE_URL="",
     TIRAGN_PDF_QUEUE_URL="",
     TIRAGN_NOTIFY_QUEUE_URL="",
@@ -242,7 +243,12 @@ def make_user(engine):
                         "expires_on, verified_at) values (:u, 'LIC-1', 'Board', :c, :d, "
                         "case when :v then now() end)"
                     ),
-                    {"u": uid, "c": country, "d": date.today() + timedelta(days=365), "v": approved},
+                    {
+                        "u": uid,
+                        "c": country,
+                        "d": datetime.now(UTC).date() + timedelta(days=365),
+                        "v": approved,
+                    },
                 )
                 c.execute(
                     text(

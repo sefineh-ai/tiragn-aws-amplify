@@ -76,6 +76,10 @@ class Settings(BaseSettings):
 
     # Demo: what "Ethiopian time" means for the dashboard and coverage bar.
     clinical_timezone: str = "Africa/Addis_Ababa"
+    # FR-SEC-12: asymmetric AWS KMS key (ECC_NIST_P256) that signs each report fingerprint; empty = none.
+    report_signing_key_id: str = ""
+    # FR-WEB-11: Amazon Translate between Amharic and English ("aws"), or "none" to switch it off.
+    translate_backend: str = "aws"
 
 
 @lru_cache

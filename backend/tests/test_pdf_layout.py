@@ -50,3 +50,44 @@ def test_stamp_shows_the_full_date_and_no_bullets():
     svg = stamp_svg("08 Dec 2026")
     assert ">08 Dec 2026<" in svg
     assert not any(ch in svg for ch in "•★·")
+
+
+def test_amharic_reader_gets_the_amharic_beside_the_signed_english():
+    """FR-WEB-11: Amharic on the left, marked as Amazon Translate; the English is the signed original."""
+    html = to_html(doc(amharic={"Findings": "አንድ ጉብታ።"}))
+    am, en = html.index("አንድ ጉብታ።"), html.index("One nodule.")
+    assert "class='bi'" in html and am < en
+    assert "በAmazon Translate የተተረጎመ" in html and "English · signed original" in html
+    assert "class='bi'" not in to_html(doc())  # English readers get the English only
+
+
+def test_pdf_job_takes_only_amharic_report_translations(monkeypatch):
+    import uuid
+    from types import SimpleNamespace
+
+    from app.services import translation
+    from jobs import pdf
+
+    rid, cid = uuid.uuid4(), uuid.uuid4()
+    report = SimpleNamespace(
+        id=rid, sections={"findings": "One nodule.", "impression": "Benign.", "comparison": ""}
+    )
+    case = SimpleNamespace(id=cid)
+    seen = {}
+
+    def for_case(db, c, items, create=True):
+        seen["fields"] = sorted(i.field for i in items)
+        return {
+            ("report", rid, "findings"): {"lang": "am", "text": "አንድ ጉብታ።"},
+            ("case", cid, "clinical_history"): {"lang": "en", "text": "x"},
+        }
+
+    monkeypatch.setattr(translation, "for_case", for_case)
+    assert pdf._amharic(None, report, case) == {"Findings": "አንድ ጉብታ።"}
+    assert seen["fields"] == ["findings", "impression"]  # empty sections are not sent
+
+    def broken(*a, **k):
+        raise RuntimeError("Translate is down")
+
+    monkeypatch.setattr(translation, "for_case", broken)
+    assert pdf._amharic(None, report, case) == {}  # the PDF is still made, in English

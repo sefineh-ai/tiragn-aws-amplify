@@ -72,8 +72,10 @@ def onboarding(
 def update_me(
     body: MeUpdate, user: User = Depends(get_current_user), db: Session = Depends(get_session)
 ) -> MeOut:
-    demo.guard(user)
-    for field, value in body.model_dump(exclude_unset=True).items():
+    changes = body.model_dump(exclude_unset=True)
+    if set(changes) - {"language"}:  # a shared account may still pick its language (FR-WEB-10)
+        demo.guard(user)
+    for field, value in changes.items():
         if value is not None:
             setattr(user, field, value)
     db.flush()

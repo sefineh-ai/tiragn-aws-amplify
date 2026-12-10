@@ -17,7 +17,7 @@ from sqlalchemy import select
 from app import settings_store
 from app.db import session_scope
 from app.models import Addendum, Case, RadiologistProfile, Report, User
-from app.services import notify, reports, storage
+from app.services import notify, reports, storage, translation
 from app.services.pdf import ReportDoc, render
 from jobs.common import sqs_batch
 
@@ -69,7 +69,27 @@ def build_doc(db, report: Report, case: Case, viewer_tz: str) -> ReportDoc:  # n
         ],
         report_code=reports.report_code(report.id),
         verify_url=reports.verify_url(report.id),
+        amharic=_amharic(db, report, case),
     )
+
+
+def _amharic(db, report: Report, case: Case) -> dict[str, str]:  # noqa: ANN001
+    """FR-WEB-11: the report's sections in Amharic, keyed by section title, when the patient or
+    referring physician uses Tiragn in Amharic (otherwise empty). A translation that cannot be made
+    in time leaves the PDF in English only; it is never a reason to fail the PDF."""
+    items = [
+        translation.Item("report", report.id, k, v) for k, v in report.sections.items() if v and v.strip()
+    ]
+    try:
+        found = translation.for_case(db, case, items)
+    except Exception:  # noqa: BLE001
+        log.warning("pdf.translation_failed", extra={"case_id": str(case.id)})
+        return {}
+    return {
+        SECTION_TITLES[k[2]]: v["text"]
+        for k, v in found.items()
+        if k[0] == "report" and v["lang"] == "am" and k[2] in SECTION_TITLES
+    }
 
 
 def recipients(db, case: Case) -> list[User]:  # noqa: ANN001

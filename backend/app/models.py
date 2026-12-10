@@ -53,6 +53,7 @@ class User(_Stamps, Base):
     role: Mapped[str] = mapped_column(Text)
     status: Mapped[str] = mapped_column(Text, server_default="active")
     timezone: Mapped[str] = mapped_column(Text, server_default="UTC")
+    language: Mapped[str] = mapped_column(Text, server_default="en")  # FR-WEB-10: "en" or "am"
 
 
 class RadiologistProfile(_Stamps, Base):
@@ -204,6 +205,8 @@ class Report(_Stamps, Base):
     status: Mapped[str] = mapped_column(Text, server_default="draft")
     signed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     content_sha256: Mapped[str | None] = mapped_column(Text)
+    kms_signature: Mapped[str | None] = mapped_column(Text)  # FR-SEC-12: ECDSA over content_sha256
+    kms_key_id: Mapped[str | None] = mapped_column(Text)
     pdf_s3_key: Mapped[str | None] = mapped_column(Text)
 
 
@@ -215,6 +218,8 @@ class Addendum(_Stamps, Base):
     text: Mapped[str] = mapped_column(Text)
     signed_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
     content_sha256: Mapped[str] = mapped_column(Text)
+    kms_signature: Mapped[str | None] = mapped_column(Text)
+    kms_key_id: Mapped[str | None] = mapped_column(Text)
     pdf_s3_key: Mapped[str | None] = mapped_column(Text)
 
 
@@ -284,3 +289,17 @@ class AuditLog(Base):
     user_agent: Mapped[str | None] = mapped_column(Text)
     details: Mapped[dict[str, Any]] = mapped_column(JSONB, server_default="{}")
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+
+class Translation(_Stamps, Base):
+    """FR-WEB-11: a machine translation stored beside its original (Amharic <-> English)."""
+
+    __tablename__ = "translations"
+    id: Mapped[uuid.UUID] = _pk()
+    case_id: Mapped[uuid.UUID] = mapped_column(Uid, ForeignKey("cases.id"))
+    source_type: Mapped[str] = mapped_column(Text)
+    source_id: Mapped[uuid.UUID] = mapped_column(Uid)
+    field: Mapped[str] = mapped_column(Text)
+    source_hash: Mapped[str] = mapped_column(Text)
+    target_lang: Mapped[str] = mapped_column(Text)
+    text: Mapped[str] = mapped_column(Text)

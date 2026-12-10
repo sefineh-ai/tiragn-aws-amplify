@@ -95,7 +95,7 @@ def add_license(
         db, user.id, "license.submitted", target_type="license", target_id=str(lic.id), ip=client_ip(request)
     )
     # FR-ADM-01: every administrator hears that a document is waiting for review.
-    what = {"license": "a practising license", "cv": "a CV", "qualification": "a qualification"}[lic.kind]
+    what = {"license": "a practicing license", "cv": "a CV", "qualification": "a qualification"}[lic.kind]
     notify.notify_admins(
         db,
         "radiologist.pending",

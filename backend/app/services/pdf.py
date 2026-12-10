@@ -8,7 +8,7 @@ from __future__ import annotations
 
 import base64
 import math
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from html import escape
 from pathlib import Path
 
@@ -35,6 +35,9 @@ class ReportDoc:
     radiologist_verified: bool = False  # blue verified badge next to the name (FR-VER-05)
     report_code: str = ""  # certificate ID, e.g. RPT-9F6B-61C3-948D
     verify_url: str = ""  # opened by the QR code
+    # FR-WEB-11: section title -> its Amharic translation, for a reader who uses Tiragn in Amharic.
+    # Printed beside the signed English, Amharic on the left, as on the page.
+    amharic: dict[str, str] = field(default_factory=dict)
 
 
 _ASSETS = Path(__file__).resolve().parent.parent / "assets"
@@ -144,9 +147,18 @@ def to_html(d: ReportDoc) -> str:
     def para(text: str) -> str:
         return escape(text).replace(chr(10), "<br>")
 
-    rows = "".join(
-        f"<section><h3>{escape(t)}</h3><p>{para(b)}</p></section>" for t, b in d.sections if b.strip()
-    )
+    def body(title: str, text: str) -> str:
+        am = d.amharic.get(title)
+        if not am:
+            return f"<p>{para(text)}</p>"
+        return (
+            "<table class='bi'><tr>"
+            f"<td lang='am'><div class='bi-label'>አማርኛ · በAmazon Translate የተተረጎመ</div><p>{para(am)}</p></td>"
+            f"<td lang='en'><div class='bi-label'>English · signed original</div><p>{para(text)}</p></td>"
+            "</tr></table>"
+        )
+
+    rows = "".join(f"<section><h3>{escape(t)}</h3>{body(t, b)}</section>" for t, b in d.sections if b.strip())
     adds = "".join(
         f"<div class='add'><div class='add-head'>Addendum · {escape(at)} · {escape(by)}</div>"
         f"<p>{para(tx)}</p></div>"
@@ -189,11 +201,11 @@ def to_html(d: ReportDoc) -> str:
 @font-face {{ font-family: 'Tiragn Signature'; src: url('{SIGNATURE_FONT.as_uri()}'); }}
 @page {{
   size: A4; margin: 16mm 16mm 22mm;
-  @bottom-left {{ content: "Tiragn teleradiology · Case {case}"; font: 7.5pt 'DejaVu Sans'; color: #6b7280; }}
-  @bottom-right {{ content: "Page " counter(page) " of " counter(pages); font: 7.5pt 'DejaVu Sans'; color: #6b7280; }}
+  @bottom-left {{ content: "Tiragn teleradiology · Case {case}"; font: 7.5pt 'DejaVu Sans', 'Noto Sans Ethiopic'; color: #6b7280; }}
+  @bottom-right {{ content: "Page " counter(page) " of " counter(pages); font: 7.5pt 'DejaVu Sans', 'Noto Sans Ethiopic'; color: #6b7280; }}
 }}
 * {{ box-sizing: border-box; }}
-body {{ font-family: 'DejaVu Sans', sans-serif; font-size: 10pt; line-height: 1.5; color: #1f2933; margin: 0; }}
+body {{ font-family: 'DejaVu Sans', 'Noto Sans Ethiopic', sans-serif; font-size: 10pt; line-height: 1.5; color: #1f2933; margin: 0; }}
 .top {{ display: flex; justify-content: space-between; align-items: flex-end; padding-bottom: 10px; border-bottom: 2.5px solid {BRAND}; }}
 .logo {{ height: 15mm; }}
 .logo-text {{ font-size: 20pt; color: {BRAND}; }}
@@ -210,6 +222,10 @@ body {{ font-family: 'DejaVu Sans', sans-serif; font-size: 10pt; line-height: 1.
 section {{ margin: 0 0 10px; break-inside: avoid; }}
 h3 {{ font-size: 8.6pt; text-transform: uppercase; letter-spacing: 0.1em; color: {BRAND}; margin: 0 0 3px; padding-bottom: 2px; border-bottom: 1px solid #e5e7eb; }}
 section p {{ margin: 0; }}
+.bi {{ width: 100%; border-collapse: separate; border-spacing: 6px 0; margin: 0 -6px; table-layout: fixed; }}
+.bi td {{ width: 50%; vertical-align: top; padding: 4px 7px; border: 1px solid #e2eaee; border-radius: 4px; }}
+.bi td[lang='am'] {{ background: #f8fafb; }}
+.bi-label {{ font-size: 6.8pt; font-weight: bold; color: #6b7280; margin-bottom: 1px; }}
 .add {{ margin: 12px 0; padding: 8px 12px; border-left: 3px solid #f47230; background: #fff7f2; break-inside: avoid; }}
 .add-head {{ font-size: 8.5pt; font-weight: bold; color: #9a3412; }}
 .add p {{ margin: 3px 0 0; }}

@@ -39,6 +39,7 @@ DEFAULT_CHANNELS: dict[str, list[str]] = {
     "license.expiring": ["in_app", "email"],  # FR-VER-04
     "case.ingest_failed": ["in_app", "email"],
     "radiologist.pending": ["in_app", "email"],  # FR-ADM-01: documents waiting for review
+    "coverage.gap": ["in_app", "email"],  # FR-SHF-06: hours in the coming week with nobody on duty
 }
 FORCED: dict[str, set[str]] = {"report.critical": {"sms"}}
 
@@ -61,7 +62,9 @@ def notify(
 ) -> list[Notification]:
     """Record and queue one notification per channel. `dedupe` makes retries harmless."""
     rows: list[Notification] = []
-    from app.services import demo
+    from app.services import demo, i18n
+
+    title, body = i18n.localize(language_of(user), title, body)  # FR-WEB-10
 
     for channel in channels_for(db, user.id, ntype):
         if channel == "sms" and not user.phone:
@@ -131,6 +134,12 @@ def _sms():  # noqa: ANN202
     return boto3.client("pinpoint-sms-voice-v2", region_name=get_settings().aws_region)
 
 
+def language_of(user: User) -> str:
+    """FR-WEB-10: patients and referring physicians may choose Amharic; our radiologists and the
+    administrators work in English, whatever their browser's language."""
+    return user.language if user.role in ("patient", "physician") else "en"
+
+
 def link_for(row: Notification) -> str:
     """FR-NTF-01: a link straight to the case. It opens only after sign-in and the access
     check; the report itself is then issued as a 15-minute link (FR-NTF-02)."""
@@ -138,15 +147,18 @@ def link_for(row: Notification) -> str:
     return f"{base}/cases/{row.case_id}" if row.case_id else base
 
 
-def _email_html(title: str, body: str, link: str) -> str:
+def _email_html(title: str, body: str, link: str, language: str = "en") -> str:
     from html import escape
 
-    label = "Open the case" if "/cases/" in link else "Open Tiragn"
+    from app.services.i18n import word
+
+    label = word(language, "Open the case" if "/cases/" in link else "Open Tiragn")
+    footer = word(language, "Tiragn teleradiology. Do not reply to this email.")
     return (
         f"<div style='font-family:system-ui,sans-serif;max-width:560px'>"
         f"<h2 style='color:#025672'>{escape(title)}</h2><p>{escape(body)}</p>"
-        f"<p><a href='{escape(link)}' style='color:#025672'>{label}</a></p>"
-        f"<p style='color:#666;font-size:12px'>Tiragn teleradiology. Do not reply to this email.</p></div>"
+        f"<p><a href='{escape(link)}' style='color:#025672'>{escape(label)}</a></p>"
+        f"<p style='color:#666;font-size:12px'>{escape(footer)}</p></div>"
     )
 
 
@@ -177,10 +189,14 @@ def deliver(db: Session, notification_id: uuid.UUID) -> Notification | None:
                 Destination={"ToAddresses": [user.email]},
                 Content={
                     "Simple": {
-                        "Subject": {"Data": row.title},
+                        # UTF-8 throughout: without it SES assumes 7-bit ASCII and Amharic arrives garbled.
+                        "Subject": {"Data": row.title, "Charset": "UTF-8"},
                         "Body": {
-                            "Text": {"Data": f"{row.body}\n\n{link_for(row)}"},
-                            "Html": {"Data": _email_html(row.title, row.body, link_for(row))},
+                            "Text": {"Data": f"{row.body}\n\n{link_for(row)}", "Charset": "UTF-8"},
+                            "Html": {
+                                "Data": _email_html(row.title, row.body, link_for(row), language_of(user)),
+                                "Charset": "UTF-8",
+                            },
                         },
                     }
                 },

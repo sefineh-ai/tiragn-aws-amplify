@@ -17,7 +17,7 @@ from app.errors import not_found
 from app.models import CaseFile, Message, Notification, User
 from app.schemas import MessageIn, MessageOut, NotificationOut
 from app.services import cases as svc
-from app.services import notify, realtime
+from app.services import notify, realtime, translation
 
 router = APIRouter(tags=["messages"])
 THREAD = {
@@ -36,7 +36,7 @@ def list_messages(
     user: User = Depends(get_current_user),
     db: Session = Depends(get_session),
 ) -> list[MessageOut]:
-    load_case_for(db, user, case_id, allowed=THREAD, ip=client_ip(request), action="message.list")
+    case, _ = load_case_for(db, user, case_id, allowed=THREAD, ip=client_ip(request), action="message.list")
     rows = db.execute(
         select(Message, User.full_name, User.role, CaseFile.file_name, CaseFile.mime_type)
         .join(User, User.id == Message.sender_id)
@@ -44,9 +44,18 @@ def list_messages(
         .where(Message.case_id == case_id)
         .order_by(Message.created_at)
     ).all()
+    found = translation.for_case(
+        db, case, [translation.Item("message", m.id, "body", m.body) for m, *_ in rows]
+    )
     return [
         MessageOut.model_validate(m).model_copy(
-            update={"sender_name": n, "sender_role": r, "attachment_name": fn, "attachment_mime": mt}
+            update={
+                "sender_name": n,
+                "sender_role": r,
+                "attachment_name": fn,
+                "attachment_mime": mt,
+                "translations": {"body": tr} if (tr := found.get(("message", m.id, "body"))) else {},
+            }
         )
         for m, n, r, fn, mt in rows
     ]
@@ -101,6 +110,12 @@ def post_message(
             "sender_role": user.role,
             "attachment_name": f.file_name if body.attachment_file_id else None,
             "attachment_mime": f.mime_type if body.attachment_file_id else None,
+            "translations": {
+                k[2]: v
+                for k, v in translation.for_case(
+                    db, case, [translation.Item("message", msg.id, "body", msg.body)]
+                ).items()
+            },
         }
     )
     realtime.push(db, others, "message.created", out.model_dump(mode="json"))

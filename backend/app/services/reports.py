@@ -75,6 +75,20 @@ def verify(report: Report) -> bool:
     return ok
 
 
+def verify_addendum(add: Addendum) -> bool:
+    ok = addendum_hash(add, add.signed_at) == add.content_sha256
+    if not ok:
+        log.error(
+            "report.hash_mismatch",
+            extra={
+                "report_id": str(add.report_id),
+                "addendum_id": str(add.id),
+                "alert": "report_hash_mismatch",
+            },
+        )
+    return ok
+
+
 def clean_sections(sections: dict[str, str]) -> dict[str, str]:
     out: dict[str, str] = {}
     for key, value in sections.items():

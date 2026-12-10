@@ -27,6 +27,7 @@ from app.models import (
     User,
 )
 from app.schemas import (
+    AddendumOut,
     CaseIn,
     CaseOut,
     CaseSummaryOut,
@@ -38,7 +39,7 @@ from app.schemas import (
     UploadStatusOut,
 )
 from app.services import cases as svc
-from app.services import filecheck, queue, reports, storage
+from app.services import filecheck, queue, reports, storage, translation
 
 router = APIRouter(tags=["cases"])
 Submitter = Depends(require_roles("patient", "physician"))
@@ -50,7 +51,11 @@ def _safe_name(name: str) -> str:
     return re.sub(r"[^A-Za-z0-9._-]", "_", base)[:120] or "file"
 
 
-def report_out(db: Session, report: Report | None) -> ReportOut | None:
+def report_out(
+    db: Session, report: Report | None, case: Case | None = None, *, translate: bool = True
+) -> ReportOut | None:
+    """`translate=False` (signing, addenda, draft saves) returns stored translations only: the
+    report row is locked then, and the patient's next view makes any that are missing."""
     if report is None:
         return None
     out = ReportOut.model_validate(report)
@@ -59,7 +64,17 @@ def report_out(db: Session, report: Report | None) -> ReportOut | None:
     adds = db.scalars(
         select(Addendum).where(Addendum.report_id == report.id).order_by(Addendum.signed_at)
     ).all()
-    out.addenda = [a for a in adds]  # type: ignore[assignment]
+    out.addenda = [AddendumOut.model_validate(a) for a in adds]
+    case = case or db.get(Case, report.case_id)
+    if case is not None and report.status == "signed":  # FR-WEB-11: drafts change as they are typed
+        Item = translation.Item
+        items = [Item("report", report.id, k, v) for k, v in report.sections.items() if v]
+        items += [Item("addendum", a.id, "text", a.text) for a in adds]
+        found = translation.for_case(db, case, items, create=translate)
+        out.translations = {k[2]: v for k, v in found.items() if k[0] == "report"}
+        for a in out.addenda:
+            if (tr := found.get(("addendum", a.id, "text"))) is not None:
+                a.translations = {"text": tr}
     rad = db.get(User, report.radiologist_id)
     prof = db.get(RadiologistProfile, report.radiologist_id)
     if rad:  # FR-VER-05: verified badge
@@ -96,7 +111,16 @@ def case_out(db: Session, case: Case, rel: set[Relation]) -> CaseOut:
     out.my_relations = sorted(r.value for r in rel)
     claim = svc.active_claim(db, case.id)
     out.claim = ClaimOut.model_validate(claim) if claim else None
-    out.report = report_out(db, db.scalar(select(Report).where(Report.case_id == case.id)))
+    out.report = report_out(db, db.scalar(select(Report).where(Report.case_id == case.id)), case)
+    found = translation.for_case(
+        db,
+        case,
+        [
+            translation.Item("case", case.id, "clinical_history", case.clinical_history),
+            translation.Item("case", case.id, "clinical_question", case.clinical_question),
+        ],
+    )
+    out.translations = {k[2]: v for k, v in found.items()}
     return out
 
 

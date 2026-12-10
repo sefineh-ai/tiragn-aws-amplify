@@ -4,7 +4,7 @@ FR-ADM-01..06, FR-VER-03, FR-SHF-01..06, FR-MSG, FR-NTF-04/05, FR-AUD-03."""
 from __future__ import annotations
 
 import uuid
-from datetime import date, timedelta
+from datetime import UTC, date, datetime, timedelta
 
 import pytest
 from conftest import queued_case, token, upload_file
@@ -28,7 +28,7 @@ def test_radiologist_onboarding_and_approval(client, make_user, engine):
             "license_number": "NY-1",
             "issuing_authority": "NYSED",
             "country": "US",
-            "expires_on": (date.today() + timedelta(days=400)).isoformat(),
+            "expires_on": (datetime.now(UTC).date() + timedelta(days=400)).isoformat(),
             "file_name": "lic.pdf",
             "content_type": "application/pdf",
             "size_bytes": 1000,
@@ -95,7 +95,9 @@ def test_renewed_license_waits_for_an_administrator(client, make_user, engine):
     """FR-VER-04: a radiologist cannot restore or extend their own access by adding a license."""
     rad, admin = make_user("radiologist"), make_user("admin")
     with engine.begin() as c:
-        c.execute(text("update licenses set expires_on = :d"), {"d": date.today() - timedelta(days=1)})
+        c.execute(
+            text("update licenses set expires_on = :d"), {"d": datetime.now(UTC).date() - timedelta(days=1)}
+        )
     assert client.get("/api/v1/queue", headers=rad.headers).json()["error"]["code"] == "license_expired"
     r = client.post(
         "/api/v1/radiologists/me/licenses",
@@ -104,7 +106,7 @@ def test_renewed_license_waits_for_an_administrator(client, make_user, engine):
             "license_number": "FAKE-9",
             "issuing_authority": "Anyone",
             "country": "US",
-            "expires_on": (date.today() + timedelta(days=3650)).isoformat(),
+            "expires_on": (datetime.now(UTC).date() + timedelta(days=3650)).isoformat(),
             "file_name": "lic.pdf",
             "content_type": "application/pdf",
             "size_bytes": 1000,
@@ -135,7 +137,9 @@ def test_renewed_license_waits_for_an_administrator(client, make_user, engine):
 def test_approve_needs_valid_license(client, make_user, engine):
     rad, admin = make_user("radiologist", approved=False), make_user("admin")
     with engine.begin() as c:
-        c.execute(text("update licenses set expires_on = :d"), {"d": date.today() - timedelta(days=1)})
+        c.execute(
+            text("update licenses set expires_on = :d"), {"d": datetime.now(UTC).date() - timedelta(days=1)}
+        )
     r = client.post(
         f"/api/v1/admin/radiologists/{rad.id}/approve",
         headers=admin.headers,
@@ -198,7 +202,7 @@ def test_metrics_day_vs_night(client, make_user, engine):
     rad = make_user("radiologist", country="US")
     day = queued_case(client, patient, priority="routine")
     night = queued_case(client, patient, priority="emergency")
-    yesterday = date.today() - timedelta(days=1)
+    yesterday = datetime.now(UTC).date() - timedelta(days=1)
     with engine.begin() as c:
         # Day: 10:00 Addis (07:00 UTC), 60 minutes. Night: 02:00 Addis (23:00 UTC), 30 minutes.
         for cid, ts, minutes in (
@@ -228,6 +232,9 @@ def test_metrics_day_vs_night(client, make_user, engine):
     assert tat["by_priority"]["urgent"]["count"] == 0
     assert tat["day_vs_night"]["night"]["median_minutes"] == 30
     assert tat["day_vs_night"]["day"]["median_minutes"] == 60
+    # both within their priority's target (emergency 60 min, routine 24 h by default)
+    assert tat["day_vs_night"]["night"]["within_target"] == 1
+    assert tat["day_vs_night"]["day"]["within_target"] == 1
     assert tat["by_hour_of_submission"][2]["count"] == 1
     assert tat["by_hour_of_submission"][10]["count"] == 1
     assert m["cases_per_radiologist"][0]["reports"] == 2
@@ -562,7 +569,9 @@ def _add_license(client, rad, number: str, days: int = 3650):
             "license_number": number,
             "issuing_authority": "Board",
             "country": "ET",
-            "expires_on": (date.today() + timedelta(days=days)).isoformat(),
+            "expires_on": (
+                datetime.now(UTC).date() + timedelta(days=days)
+            ).isoformat(),  # the server checks the UTC date
             "file_name": "lic.pdf",
             "content_type": "application/pdf",
             "size_bytes": 1000,
@@ -604,7 +613,9 @@ def test_renewal_without_scan_says_so(client, make_user, engine):
     """The scan never reached S3: the radiologist is told, and admins are not asked to review it."""
     rad, admin = make_user("radiologist"), make_user("admin")
     with engine.begin() as c:
-        c.execute(text("update licenses set expires_on = :d"), {"d": date.today() - timedelta(days=1)})
+        c.execute(
+            text("update licenses set expires_on = :d"), {"d": datetime.now(UTC).date() - timedelta(days=1)}
+        )
     assert _add_license(client, rad, "NOSCAN-1").status_code == 201
     err = client.get("/api/v1/queue", headers=rad.headers).json()["error"]
     assert err["code"] == "license_document_missing"
@@ -631,7 +642,7 @@ def test_license_country_is_ethiopia_or_united_states(client, make_user):
         "kind": "license",
         "license_number": "X-1",
         "issuing_authority": "Board",
-        "expires_on": (date.today() + timedelta(days=365)).isoformat(),
+        "expires_on": (datetime.now(UTC).date() + timedelta(days=365)).isoformat(),
         "file_name": "lic.pdf",
         "content_type": "application/pdf",
         "size_bytes": 1000,
@@ -688,7 +699,9 @@ def test_rejecting_an_applicant_releases_their_cases(client, make_user, engine):
     case = queued_case(client, doc)
     assert client.post(f"/api/v1/cases/{case['id']}/claim", headers=rad.headers).status_code == 201
     with engine.begin() as c:  # their license lapses before the daily check runs
-        c.execute(text("update licenses set expires_on = :d"), {"d": date.today() - timedelta(days=1)})
+        c.execute(
+            text("update licenses set expires_on = :d"), {"d": datetime.now(UTC).date() - timedelta(days=1)}
+        )
     r = client.post(
         f"/api/v1/admin/radiologists/{rad.id}/reject",
         headers=admin.headers,
@@ -701,7 +714,7 @@ def test_rejecting_an_applicant_releases_their_cases(client, make_user, engine):
 def test_qualifications_and_cv(client, make_user, engine):
     """FR-VER-01: a degree or a PhD needs no expiry date and never gives access by itself."""
     rad, admin = make_user("radiologist", approved=False), make_user("admin")
-    with engine.begin() as c:  # no practising license at all
+    with engine.begin() as c:  # no practicing license at all
         c.execute(text("delete from licenses where radiologist_id = :u and kind = 'license'"), {"u": rad.id})
     base = {"file_name": "d.pdf", "content_type": "application/pdf", "size_bytes": 500}
     r = client.post(
@@ -762,3 +775,111 @@ def test_operator_notification_stats(make_user, client):
     _add_license(client, rad, "NEW-10")
     out = ingest.handler({"ops": "notification_stats"}, None)
     assert any(g["type"] == "radiologist.pending" for g in out["groups"])
+
+
+def test_coverage_check_warns_admins_about_uncovered_hours_ahead(client, make_user, engine):
+    """FR-SHF-06: the daily job looks seven days ahead and tells administrators about empty hours."""
+    from jobs import timers
+
+    et = make_user("radiologist", country="ET", on_duty=False)
+    us = make_user("radiologist", country="US", on_duty=False)
+    admin = make_user("admin")
+    week = range(7)
+    for actor, tz, start, end in (
+        (et, "Africa/Addis_Ababa", "08:00", "17:00"),
+        (us, "America/New_York", "16:00", "02:00"),
+    ):
+        r = client.put(
+            "/api/v1/radiologists/me/availability",
+            headers=actor.headers,
+            json={
+                "timezone": tz,
+                "windows": [{"weekday": d, "start_local": start, "end_local": end} for d in week],
+            },
+        )
+        assert r.status_code == 200, r.text
+    # Addis 00:00-17:00 is covered (New York 16:00-02:00 = Addis 00:00-10:00 in December): 17:00-24:00 is empty.
+    assert timers.coverage_check(date(2026, 12, 9)) == {"days_with_gaps": 7, "admins": 1}
+    assert timers.coverage_check(date(2026, 12, 9)) == {
+        "days_with_gaps": 7,
+        "admins": 1,
+    }  # same day: no repeat
+    with engine.connect() as c:
+        rows = c.execute(
+            text("select channel, body from notifications where user_id = :u and type = 'coverage.gap'"),
+            {"u": admin.id},
+        ).all()
+    assert sorted(r.channel for r in rows) == ["email", "in_app"]
+    assert "49 hours" in rows[0].body and "Thu 10 Dec: 17:00-24:00" in rows[0].body
+
+
+def test_coverage_check_is_quiet_when_every_hour_is_covered(make_user):
+    from jobs import timers
+
+    make_user("admin")
+    with_schedule = make_user("radiologist")  # every hour of every day, Addis Ababa time
+    from datetime import time
+
+    from app.db import session_scope
+    from app.models import AvailabilityWindow
+
+    with session_scope() as db:
+        for d in range(7):
+            db.add(
+                AvailabilityWindow(
+                    radiologist_id=with_schedule.id,
+                    weekday=d,
+                    start_local=time(0, 0),
+                    end_local=time(23, 59),
+                    timezone="Africa/Addis_Ababa",
+                )
+            )
+    assert timers.coverage_check(date(2026, 12, 9)) == {"days_with_gaps": 0, "admins": 0}
+
+
+def test_amharic_users_get_amharic_notifications(client, make_user, engine):
+    """FR-WEB-10: a person who uses Tiragn in Amharic gets notifications in Amharic."""
+    from app.db import session_scope
+    from app.models import User
+    from app.services import notify
+
+    patient = make_user("patient")
+    r = client.patch("/api/v1/me", headers=patient.headers, json={"language": "am"})
+    assert r.status_code == 200 and r.json()["language"] == "am"
+    assert client.patch("/api/v1/me", headers=patient.headers, json={"language": "fr"}).status_code == 422
+    with session_scope() as db:
+        user = db.get(User, patient.id)
+        assert user is not None
+        notify.notify(
+            db,
+            user,
+            "report.ready",
+            "Report ready for case TRG-000042",
+            "Your radiology report is signed. Sign in to download it.",
+            dedupe="t1",
+        )
+        notify.notify(
+            db, user, "message.created", "New message on case TRG-000042", "Dr. Abebe sent a message."
+        )
+    with engine.connect() as c:
+        rows = dict(
+            c.execute(
+                text("select title, body from notifications where user_id = :u and channel = 'in_app'"),
+                {"u": patient.id},
+            ).all()
+        )
+    assert rows["የጉዳይ TRG-000042 ሪፖርት ዝግጁ ነው"] == "የራዲዮሎጂ ሪፖርትዎ ተፈርሟል። ለማውረድ ወደ ጥራኝ ይግቡ።"
+    assert rows["በጉዳይ TRG-000042 ላይ አዲስ መልዕክት"] == "Dr. Abebe መልዕክት ልከዋል።"
+
+
+def test_shared_accounts_may_change_only_their_language(client, make_user, engine):
+    from app.services import demo
+
+    user = make_user("physician")
+    with engine.begin() as c:
+        c.execute(
+            text("update users set email = :e where id = :i"),
+            {"e": demo.ACCOUNTS["physician"]["email"], "i": user.id},
+        )
+    assert client.patch("/api/v1/me", headers=user.headers, json={"language": "am"}).status_code == 200
+    assert client.patch("/api/v1/me", headers=user.headers, json={"full_name": "X Y"}).status_code == 403

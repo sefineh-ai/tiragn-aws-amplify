@@ -44,7 +44,7 @@ from app.models import (
     Report,
     User,
 )
-from app.services import queue, reports, signin_admin
+from app.services import queue, reports, signin_admin, signing, translation
 from app.services.tour_data import CASES
 
 log = logging.getLogger("tiragn.tour")
@@ -67,6 +67,7 @@ ACCOUNTS: dict[str, dict[str, Any]] = {
         "name": "Dr. Selam Getachew",
         "role": "physician",
         "tz": "Africa/Addis_Ababa",
+        "language": "am",  # writes the referral in Amharic and reads the report in Amharic
     },
     "et1": {
         "email": "tour-radiologist-et1@tiragn.com.et",
@@ -151,6 +152,7 @@ def _accounts(db: Session, make_account: Callable[[str, str], str]) -> dict[str,
             role=spec["role"],
             status="suspended",
             timezone=spec["tz"],
+            language=spec.get("language", "en"),
         )
         db.add(user)
         db.flush()
@@ -310,6 +312,7 @@ def seed(
         )
         signed_at = at["reported"].replace(microsecond=0)
         report.content_sha256 = reports.report_hash(report, signed_at)
+        report.kms_signature, report.kms_key_id = signing.sign_digest(report.content_sha256)
         report.signed_at = signed_at
         db.add(report)
         # The referring physician's in-app notice; opened or not, as the story says.
@@ -331,6 +334,7 @@ def seed(
         db.flush()
         queue.enqueue_pdf(db, "report", str(report.id))  # the PDF job sends nothing for tour cases
     db.flush()
+    translation.for_case(db, case, texts(db, case))  # the story in both languages (FR-WEB-11)
     log.info("tour.seeded", extra={"case_id": str(case.id), "tour_key": key, "instances": len(stored)})
     return {
         "created": key,
@@ -338,6 +342,43 @@ def seed(
         "instances": len(stored),
         "remaining": len(todo) - 1,
     }
+
+
+def texts(db: Session, case: Case) -> list[translation.Item]:
+    """The tour texts shown in both languages: the story's Amharic referral (in English for our
+    radiologists) and its signed report (in Amharic for the referring physician). The other
+    tour cases are shown in English only."""
+    if case.tour_key != STORY:
+        return []
+    Item = translation.Item
+    items = [
+        Item("case", case.id, "clinical_history", case.clinical_history),
+        Item("case", case.id, "clinical_question", case.clinical_question),
+    ]
+    report = db.scalar(select(Report).where(Report.case_id == case.id, Report.status == "signed"))
+    if report is not None:
+        items += [Item("report", report.id, k, v) for k, v in report.sections.items() if v]
+    return items
+
+
+def refresh_text(db: Session) -> dict[str, int]:
+    """Bring the history and question of tour cases that already exist up to tour_data, and make
+    their translations. The report fingerprint covers only the report, so no signature changes."""
+    spec = {c["key"]: c for c in CASES}
+    cases = db.scalars(select(Case).where(Case.tour_key.in_(spec))).all()
+    updated = 0
+    for case in cases:
+        s = spec[case.tour_key or ""]
+        if (case.clinical_history, case.clinical_question) != (s["history"], s["question"]):
+            case.clinical_history, case.clinical_question = s["history"], s["question"]
+            updated += 1
+    physician = tour_users(db).get("physician")
+    if physician is not None and physician.language != "am":
+        physician.language = "am"
+        updated += 1
+    db.flush()
+    found = translation.for_cases(db, [(c, texts(db, c)) for c in cases])
+    return {"updated": updated, "translated": len(found)}
 
 
 def keep_waiting_fresh(db: Session, now: datetime | None = None) -> bool:

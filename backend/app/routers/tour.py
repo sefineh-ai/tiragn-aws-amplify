@@ -27,7 +27,7 @@ from app.models import (
     Report,
     User,
 )
-from app.services import metrics, reports, storage, tour
+from app.services import metrics, reports, storage, tour, translation
 
 router = APIRouter(tags=["tour"])
 
@@ -59,7 +59,7 @@ def _person(db: Session, user: User | None) -> dict[str, Any] | None:
     }
 
 
-def _summary(db: Session, case: Case, targets: dict[str, int]) -> dict[str, Any]:
+def _summary(db: Session, case: Case, targets: dict[str, int], found: dict | None = None) -> dict[str, Any]:
     report = db.scalar(select(Report).where(Report.case_id == case.id, Report.status == "signed"))
     seen = db.scalar(
         select(Notification.read_at).where(
@@ -78,6 +78,9 @@ def _summary(db: Session, case: Case, targets: dict[str, int]) -> dict[str, Any]
         "status": case.status,
         "clinical_history": case.clinical_history,
         "clinical_question": case.clinical_question,
+        # FR-WEB-11: the English beside an Amharic referral (stored ones only: a public page
+        # never calls Amazon Translate; the tour_text operator command makes them).
+        "translations": {k[2]: v for k, v in (found or {}).items() if k[0] == "case" and k[1] == case.id},
         "submitted_at": _iso(case.submitted_at),
         "queued_at": _iso(case.queued_at),
         "claimed_at": _iso(case.first_claimed_at),
@@ -101,8 +104,8 @@ def _summary(db: Session, case: Case, targets: dict[str, int]) -> dict[str, Any]
     }
 
 
-def _story(db: Session, case: Case, targets: dict[str, int]) -> dict[str, Any]:
-    out = _summary(db, case, targets)
+def _story(db: Session, case: Case, targets: dict[str, int], found: dict) -> dict[str, Any]:
+    out = _summary(db, case, targets, found)
     report = db.scalar(select(Report).where(Report.case_id == case.id, Report.status == "signed"))
     history = db.scalars(
         select(CaseStatusHistory)
@@ -126,6 +129,8 @@ def _story(db: Session, case: Case, targets: dict[str, int]) -> dict[str, Any]:
             "sha256": report.content_sha256,
             "hash_verified": reports.verify(report),
             "pdf_url": pdf_url,
+            # FR-WEB-11: the report in Amharic for the referring physician, beside the original.
+            "translations": {k[2]: v for k, v in found.items() if k[0] == "report" and k[1] == report.id},
         }
         if report
         else None,
@@ -144,6 +149,7 @@ def get_tour(response: Response, db: Session = Depends(get_session)) -> dict[str
         select(Case).where(Case.tour_key.is_not(None)).order_by(Case.submitted_at.desc())
     ).all()
     by_key = {c.tour_key: c for c in cases}
+    found = translation.for_cases(db, [(c, tour.texts(db, c)) for c in cases], create=False)
     users = tour.tour_users(db)
     physician = users.get("physician")
     inbox = []
@@ -187,10 +193,10 @@ def get_tour(response: Response, db: Session = Depends(get_session)) -> dict[str
         platform = metrics.dashboard(db, first, datetime.now(UTC).date(), tour=True)
         platform.pop("cases_per_radiologist", None)
     return {
-        "story": _story(db, by_key[tour.STORY], targets) if tour.STORY in by_key else None,
-        "waiting": _summary(db, by_key[tour.WAITING], targets) if tour.WAITING in by_key else None,
+        "story": _story(db, by_key[tour.STORY], targets, found) if tour.STORY in by_key else None,
+        "waiting": _summary(db, by_key[tour.WAITING], targets, found) if tour.WAITING in by_key else None,
         "completed": [
-            _summary(db, c, targets)
+            _summary(db, c, targets, found)
             for c in cases
             if c.tour_key not in (tour.STORY, tour.WAITING) and c.status == "reported"
         ],

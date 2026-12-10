@@ -17,8 +17,11 @@ CASES = [
         "claim_after_min": 7,
         "report_after_min": 39,
         "read_after_min": None,
-        "history": "Coughed up blood twice this evening and is short of breath.",
-        "question": "Is there a serious cause in the lungs?",
+        # Written in Amharic by the referring physician; our radiologists read Amazon Translate's
+        # English beside it (FR-WEB-11), with the clinical term list (glossary.py) keeping
+        # "coughed up blood" and "short of breath", which Translate alone gets wrong.
+        "history": "ዛሬ ምሽት ሁለት ጊዜ ደም አስሏል፤ ትንፋሽም ያጥረዋል።",
+        "question": "በሳንባው ላይ ከባድ ችግር አለ?",
         "sections": {
             "technique": "Non-contrast CT of the chest, 2.5 mm axial slices.",
             "comparison": "None available.",
@@ -38,7 +41,7 @@ CASES = [
         "report_after_min": None,
         "read_after_min": None,
         "history": "Cough for six weeks and weight loss. A chest X-ray showed a lung opacity.",
-        "question": "Please characterise the opacity.",
+        "question": "Please characterize the opacity.",
         "sections": None,
     },
     {
@@ -153,7 +156,7 @@ CASES = [
         "report_after_min": 240,
         "read_after_min": 90,
         "history": "Before surgery: a small nodule was seen on a chest X-ray.",
-        "question": "Characterise the nodule.",
+        "question": "Characterize the nodule.",
         "sections": {
             "technique": "Non-contrast CT of the chest, 2.5 mm axial slices.",
             "comparison": "None available.",

@@ -211,3 +211,52 @@ def test_license_check_leaves_tour_radiologists_approved_and_redraw_restores_the
         assert operator.run(db, {"ops": "tour_pdfs"})["reapproved"] == before
     with engine.begin() as c:
         assert c.execute(text(approved)).scalar_one() == before
+
+
+def test_story_referral_is_in_amharic_with_english_beside_it(client, seeded, engine, monkeypatch):
+    """FR-WEB-11 on the public tour: the 2 a.m. referral is written in Amharic and our radiologists
+    read it in English; the referring physician reads the signed report in Amharic. The public page
+    never calls Amazon Translate; the operator command does."""
+    from app.config import get_settings
+    from app.services import translation
+
+    calls = []
+
+    def fake(text, source, target):
+        calls.append((source, target))
+        return f"[{target}] {text}"
+
+    body = client.get("/api/v1/tour").json()
+    assert translation.is_amharic(body["story"]["clinical_history"])
+    assert body["story"]["translations"] == {}  # tests translate nothing at seeding
+    assert body["story"]["report"]["translations"] == {}
+    monkeypatch.setattr(get_settings(), "translate_backend", "aws")
+    monkeypatch.setattr(translation, "_translate", fake)
+    monkeypatch.setattr(translation, "_client", lambda: None)
+    client.get("/api/v1/tour")
+    assert calls == []  # the public page only reads stored translations
+    with dbm.session_scope() as s:
+        assert tour.refresh_text(s) == {"updated": 0, "translated": 6}
+    # The Amharic history and question into English; the four report sections into Amharic.
+    # The other tour cases are shown in English only.
+    assert sorted(calls) == [("am", "en")] * 2 + [("en", "am")] * 4
+    tour_body = client.get("/api/v1/tour").json()
+    assert all(not c["translations"] for c in tour_body["completed"])
+    story = tour_body["story"]
+    assert set(story["report"]["translations"]) == {"technique", "comparison", "findings", "impression"}
+    assert story["report"]["translations"]["impression"] == {
+        "lang": "am",
+        "text": f"[am] {story['report']['sections']['impression']}",
+    }
+    assert story["translations"]["clinical_history"]["lang"] == "en"
+    assert story["translations"]["clinical_question"]["text"].startswith("[en] ")
+    assert story["report"]["hash_verified"]  # the report and its signature are untouched
+    with engine.begin() as c:  # an environment seeded with the old English text is brought up to date
+        c.execute(
+            text("update cases set clinical_history = 'Old text.' where tour_key = 'night-emergency-ct'")
+        )
+        c.execute(text("delete from translations where field = 'clinical_history'"))
+        c.execute(text("update users set language = 'en' where email = 'tour-physician@tiragn.com.et'"))
+    with dbm.session_scope() as s:
+        assert tour.refresh_text(s)["updated"] == 2  # the history, and the physician reads Amharic
+    assert len(calls) == 7  # the history again; the rest was already translated

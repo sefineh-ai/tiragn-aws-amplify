@@ -1,8 +1,8 @@
 """FR-VER-01 / FR-VER-02 / FR-VER-04: which credentials count.
 
-A radiologist submits a practising license, a CV and, if they like, qualifications (a degree,
+A radiologist submits a practicing license, a CV and, if they like, qualifications (a degree,
 a specialty certificate, an MSc, a PhD). An administrator checks each one. Only a verified,
-unexpired practising license gives access; approval also needs a CV on file. Anything added
+unexpired practicing license gives access; approval also needs a CV on file. Anything added
 later, for example a renewal, waits for an administrator like the first one did.
 """
 
@@ -19,7 +19,7 @@ from app.services import storage
 
 
 def valid(db: Session, user_id: uuid.UUID, today: date | None = None) -> License | None:
-    """The verified, unexpired practising license that gives access, if there is one."""
+    """The verified, unexpired practicing license that gives access, if there is one."""
     today = today or date.today()
     return db.scalars(
         select(License).where(
@@ -48,7 +48,7 @@ def awaiting_review(
 
 
 def verified_ids(db: Session, today: date | None = None) -> set[uuid.UUID]:
-    """Radiologists holding a verified, unexpired practising license (for eligibility lists)."""
+    """Radiologists holding a verified, unexpired practicing license (for eligibility lists)."""
     today = today or date.today()
     return set(
         db.scalars(

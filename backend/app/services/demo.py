@@ -17,6 +17,7 @@ from typing import Any
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
+from app.config import get_settings
 from app.errors import ApiError
 from app.models import AvailabilityWindow, License, RadiologistProfile, User
 from app.services import signin_admin, storage
@@ -44,6 +45,25 @@ ACCOUNTS: dict[str, dict[str, Any]] = {
     },
 }
 EMAILS = frozenset(spec["email"] for spec in ACCOUNTS.values())
+
+# Accounts for the end-to-end browser test (frontend/e2e), so that its cases never land in the
+# judges' demo accounts. Preview only. The radiologist has no shifts: claiming needs none, and
+# without them it never counts toward coverage or receives queue and escalation alerts.
+TEST_ACCOUNTS: dict[str, dict[str, Any]] = {
+    "radiologist": {
+        "email": "e2e-radiologist@tiragn.com.et",
+        "name": "Test Radiologist",
+        "role": "radiologist",
+        "tz": "Africa/Addis_Ababa",
+        "country": "ET",
+    },
+    "physician": {
+        "email": "e2e-physician@tiragn.com.et",
+        "name": "Test Physician",
+        "role": "physician",
+        "tz": "Africa/Addis_Ababa",
+    },
+}
 
 
 def is_demo(user: User) -> bool:
@@ -130,7 +150,9 @@ def _radiologist(db: Session, user: User, spec: dict[str, Any]) -> None:
     prof.subspecialties, prof.modalities = [], []  # empty means every modality and subspecialty
     prof.verification_status, prof.rejection_reason = "approved", None
     prof.verified_at = prof.verified_at or datetime.now(UTC)
-    if not db.scalar(select(AvailabilityWindow.id).where(AvailabilityWindow.radiologist_id == user.id)):
+    if "shift" in spec and not db.scalar(
+        select(AvailabilityWindow.id).where(AvailabilityWindow.radiologist_id == user.id)
+    ):
         start, end = spec["shift"]
         for day in range(7):
             db.add(
@@ -143,8 +165,8 @@ def _radiologist(db: Session, user: User, spec: dict[str, Any]) -> None:
         db,
         user,
         "license",
-        "Practising license",
-        ["Sample practising license", name, "Ethiopian Ministry of Health"],
+        "Practicing license",
+        ["Sample practicing license", name, "Ethiopian Ministry of Health"],
         license_number="EMOH-RAD-SAMPLE",
         issuing_authority="Ethiopian Ministry of Health",
         country="ET",
@@ -157,8 +179,21 @@ def ensure(db: Session, password: str) -> dict[str, Any]:
     """Create any missing demo account, reset every password, re-approve the radiologist."""
     if len(password) < 12:  # FR-SEC-15
         return {"error": "the password must have at least 12 characters"}
+    return {"accounts": _ensure(db, password, ACCOUNTS), "two_factor_reset": reset_two_factor(db)}
+
+
+def ensure_test_accounts(db: Session, password: str) -> dict[str, Any]:
+    """The end-to-end test's own accounts (TEST_ACCOUNTS), never in production."""
+    if get_settings().environment == "production":
+        return {"error": "test accounts are for preview only"}
+    if len(password) < 12:  # FR-SEC-15
+        return {"error": "the password must have at least 12 characters"}
+    return {"accounts": _ensure(db, password, TEST_ACCOUNTS)}
+
+
+def _ensure(db: Session, password: str, accounts: dict[str, dict[str, Any]]) -> list[str]:
     done = []
-    for spec in ACCOUNTS.values():
+    for spec in accounts.values():
         email = spec["email"]
         user = db.scalars(select(User).where(func.lower(User.email) == email)).first()
         sub = user.auth_user_id if user else signin_admin.find_user(email)
@@ -185,4 +220,4 @@ def ensure(db: Session, password: str) -> dict[str, Any]:
             _radiologist(db, user, spec)
         done.append(email)
     db.flush()
-    return {"accounts": done, "two_factor_reset": reset_two_factor(db)}
+    return done
