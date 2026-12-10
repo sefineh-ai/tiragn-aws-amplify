@@ -79,6 +79,8 @@ The tour on the live platform shows a 2 a.m. emergency in Addis Ababa, read by o
 
 **AWS Amplify** runs the app: hosting, sign-in and the managed PostgreSQL database. **Serverless AWS**, defined with the AWS CDK, does the work Amplify does not do: the API, background jobs, exact-minute timers and live updates. The only always-on server is the private image store, and only the proxy can reach it.
 
+**Built with the AWS Agent Toolkit.** Every Amplify step used the toolkit's `aws-amplify` skill. [See the installed skills](docs/proof/agent-toolkit-skills.png) (output of `aws agent-toolkit list-installed-skills`).
+
 <details>
 <summary><b>Every service and why it was chosen</b></summary>
 
