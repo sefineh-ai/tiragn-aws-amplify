@@ -1,5 +1,5 @@
 import { lazy, Suspense, type ComponentType } from 'react'
-import { BrowserRouter, Navigate, Route, Routes, useParams } from 'react-router'
+import { BrowserRouter, Navigate, Route, Routes, useLocation, useParams } from 'react-router'
 import { ForgotPassword, Onboarding, ResetPassword, SignIn, SignUp, VerifyEmailNotice } from './auth/AuthPages'
 import { AuthProvider, useAuth, useMe } from './auth/AuthProvider'
 import { Layout } from './components/Layout'
@@ -7,6 +7,7 @@ import { ErrorBox, Loading, useLoad } from './components/ui'
 import { get } from './lib/api'
 import type { CaseDetail as Case } from './lib/types'
 import { Landing } from './pages/Landing'
+import { NotFound } from './pages/NotFound'
 import { Privacy, Terms } from './pages/Legal'
 import { LangProvider } from './lib/i18n'
 
@@ -61,12 +62,13 @@ function Gate() {
   if (state.status === 'signed_out') {
     return (
       <Routes>
-        {/* FR-WEB-01: sign-in at /sign-in; any other path a signed-out visitor opens shows sign-in. */}
+        {/* FR-WEB-01: sign-in at /sign-in; an app page a signed-out visitor opens shows sign-in, and
+            an address that is not a page shows the not-found page. */}
         <Route path="/sign-in" element={<SignIn />} />
         <Route path="/sign-up" element={<SignUp />} />
         <Route path="/forgot-password" element={<ForgotPassword />} />
         <Route path="/reset-password" element={<ResetPassword />} />
-        <Route path="*" element={<SignIn />} />
+        <Route path="*" element={<SignInOrNotFound />} />
       </Routes>
     )
   }
@@ -105,11 +107,26 @@ function SignedIn() {
           <Route path="/admin/audit" element={<Audit />} />
           <Route path="/admin/settings" element={<Settings />} />
         </>}
-        <Route path="*" element={<Navigate to={home} replace />} />
+        <Route path="*" element={<HomeOrNotFound home={home} />} />
       </Route>
     </Routes>
     </Suspense>
   )
+}
+
+/** The signed-in app's pages, and the sign-in pages. */
+const APP_PATH = /^\/(home|cases(\/[^/]+)?|queue|my-cases|profile|assistant|settings|admin(\/(radiologists|cases|users|audit|settings))?)\/?$/
+const AUTH_PATH = /^\/(sign-in|sign-up|forgot-password|reset-password)\/?$/
+
+/** Signed out: an app page asks for sign-in first; any other address is not a page. */
+function SignInOrNotFound() {
+  return APP_PATH.test(useLocation().pathname) ? <SignIn /> : <NotFound />
+}
+
+/** Signed in: a page of another role, or a sign-in page, goes home; any other address is not a page. */
+function HomeOrNotFound({ home }: { home: string }) {
+  const { pathname } = useLocation()
+  return APP_PATH.test(pathname) || AUTH_PATH.test(pathname) ? <Navigate to={home} replace /> : <NotFound inApp />
 }
 
 /** Radiologists read in the workspace; everyone else sees the case page. */

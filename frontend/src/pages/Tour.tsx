@@ -10,6 +10,7 @@ import { Bilingual } from '../components/Bilingual'
 import { VerifiedBadge } from '../components/VerifiedBadge'
 import { ErrorBox, Loading, PriorityBadge, useLoad } from '../components/ui'
 import { get } from '../lib/api'
+import { useTitle } from '../lib/title'
 import { fmtMinutes, fmtShare, fmtTime } from '../lib/format'
 import type { Translations } from '../lib/types'
 import { SiteFooter } from './Legal'
@@ -94,7 +95,7 @@ export function Tour() {
     if (data && hash) requestAnimationFrame(() => document.getElementById(hash.slice(1))?.scrollIntoView())
   }, [data, hash])
   const [active, setActive] = useState<string>('referral')
-  useEffect(() => { document.title = 'Tour · Tiragn' }, [])
+  useTitle('Tour')
   useEffect(() => {
     if (!data) return
     const io = new IntersectionObserver(

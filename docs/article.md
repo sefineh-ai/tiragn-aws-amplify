@@ -12,7 +12,7 @@
 - **The proof:** in our public tour, a 2 a.m. emergency chest CT is read in New York and signed 39 minutes after upload, more than five hours before the morning shift would have opened it.
 - **The trust:** every report is signed with an AWS KMS key, and the QR code on it lets anyone prove in seconds, with no account, that the report is genuine and unchanged.
 - **The language:** patients and physicians can write in Amharic, and our radiologists read in English. Amazon Translate carries every case between the two, and our own clinical term list stops it from turning tuberculosis into lung cancer.
-- **The build:** AWS Amplify Gen 3 and 20 more AWS services, including Amazon EventBridge Scheduler, which escalates an unclaimed emergency at its exact minute. 145 backend tests, a browser test of the whole 2 a.m. story, CloudWatch alarms and an outside uptime check every 15 minutes keep it running.
+- **The build:** AWS Amplify Gen 3 and 20 more AWS services, including Amazon EventBridge Scheduler, which escalates an unclaimed emergency at its exact minute. 149 backend tests, a browser test of the whole 2 a.m. story, CloudWatch alarms and an outside uptime check every 15 minutes keep it running.
 - **The cost:** about $19 a month in production, roughly 63 cents a day.
 - **See it live:** [tiragn.amplify.app](https://tiragn.amplify.app) and the [five-minute tour](https://tiragn.amplify.app/tour), no sign-in needed. Category: **#social-good**.
 
@@ -118,7 +118,7 @@ We built Tiragn with the AWS Agent Toolkit and used its `aws-amplify` skill for 
 
 **Built to keep running.**
 
-- **Tests:** 145 backend tests run against a real PostgreSQL database with the real migrations, at about 90% coverage. They include ten radiologists claiming one case at once, escalation at the exact minute, resumable uploads after a dropped connection and tamper detection on signed reports. GitHub Actions runs them on every push, with the frontend and CDK checks.
+- **Tests:** 149 backend tests run against a real PostgreSQL database with the real migrations, at about 90% coverage. They include ten radiologists claiming one case at once, escalation at the exact minute, resumable uploads after a dropped connection and tamper detection on signed reports. GitHub Actions runs them on every push, with the frontend and CDK checks.
 - **The whole story in a browser:** before every production deploy, a Playwright test plays the 2 a.m. story on preview, from a history written in Amharic to a report whose KMS signature the public page verifies.
 - **Watching production:** a CloudWatch dashboard per environment, with report turnaround by shift written as a metric straight from the logs (CloudWatch's embedded metric format, so no extra API call); alarms on the dead-letter queues, API and image-proxy errors, queue age and fingerprint mismatches, emailed to our team through Amazon SNS; X-Ray traces; and an uptime check from outside AWS that opens the app, the tour, the API with its database and the image proxy every 15 minutes.
 - **Recovery:** every trigger calls each function's `live` alias, so rolling a function back is one `aws lambda update-alias` command, with no deploy. Two operator commands find cases whose images are missing from the image store and restore them. We have already needed them, as the lessons below explain.

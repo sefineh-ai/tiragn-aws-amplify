@@ -201,10 +201,10 @@ function Schedule() {
         <thead><tr><th>Day</th><th>From</th><th>To</th><th /></tr></thead>
         <tbody>{a.windows.map((w, i) => (
           <tr key={i}>
-            <td><select value={w.weekday} onChange={(e) => win(i, { weekday: +e.target.value })}>{DAYS.map((d, n) => <option key={d} value={n}>{d}</option>)}</select></td>
-            <td><input type="time" value={w.start_local} onChange={(e) => win(i, { start_local: e.target.value })} /></td>
-            <td><input type="time" value={w.end_local} onChange={(e) => win(i, { end_local: e.target.value })} /></td>
-            <td><button className="link danger" onClick={() => setA({ ...a, windows: a.windows.filter((_, j) => j !== i) })} aria-label="Remove"><IconClose size={16} /></button></td>
+            <td><select value={w.weekday} onChange={(e) => win(i, { weekday: +e.target.value })} aria-label={`Shift ${i + 1}: day`}>{DAYS.map((d, n) => <option key={d} value={n}>{d}</option>)}</select></td>
+            <td><input type="time" value={w.start_local} onChange={(e) => win(i, { start_local: e.target.value })} aria-label={`Shift ${i + 1}: from`} /></td>
+            <td><input type="time" value={w.end_local} onChange={(e) => win(i, { end_local: e.target.value })} aria-label={`Shift ${i + 1}: to`} /></td>
+            <td><button className="link danger" onClick={() => setA({ ...a, windows: a.windows.filter((_, j) => j !== i) })} aria-label={`Remove shift ${i + 1}`}><IconClose size={16} /></button></td>
           </tr>
         ))}</tbody>
       </table>

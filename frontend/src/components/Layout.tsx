@@ -8,6 +8,7 @@ import type { Me, Notification } from '../lib/types'
 import { useLoad } from './ui'
 import { Logo } from './Logo'
 import { LangSwitch, lang, onLangChange, t, useLang } from '../lib/i18n'
+import { useTitle } from '../lib/title'
 
 /** The pages of each role. Patients and referring physicians have one (their cases), reached from the
  * site menu's app link; our radiologists and the administrators get a row of tabs under the menu. */
@@ -45,10 +46,23 @@ const IconBell = () => (
   </svg>
 )
 
+/** The browser tab title of a signed-in page; undefined for an address that is not a page. */
+function pageTitle(role: Me['role'], path: string): string | undefined {
+  const tab = NAV[role].find(([to]) => to === path)
+  if (tab) return tab[1]
+  if (path === '/cases/new') return 'New case'
+  if (path.startsWith('/cases/')) return 'Case'
+  if (path === '/settings') return 'Settings'
+  return undefined
+}
+
 export function Layout() {
   const me = useMe()
+  const { pathname } = useLocation()
   // Full-screen pages (the AI assistant) fill the window below the header and scroll inside.
-  const full = useLocation().pathname === '/assistant'
+  const full = pathname === '/assistant'
+  const page = pageTitle(me.role, pathname)
+  useTitle(page === undefined ? undefined : t(page))
   // FR-WEB-10: patients and referring physicians choose Amharic or English, and their text messages
   // and emails follow that choice. Our radiologists and the administrators work in English.
   const chooses = me.role === 'patient' || me.role === 'physician'

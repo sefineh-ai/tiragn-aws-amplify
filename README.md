@@ -157,7 +157,7 @@ The reason for every choice outside Amplify is written down in [`docs/architectu
 <details>
 <summary><b>Quality and tests</b></summary>
 
-- **145 backend tests** run against real PostgreSQL with the real migrations, with a coverage floor of 70% (currently about 90%). They cover concurrent claims (ten radiologists, one winner), claim expiry, escalation at the exact minute, per-case access with an audit record on refusal, resumable uploads after a dropped connection, tamper detection on signed reports, addenda that leave the original unchanged, and the clinical term list in translation.
+- **149 backend tests** run against real PostgreSQL with the real migrations, with a coverage floor of 70% (currently about 90%). They cover concurrent claims (ten radiologists, one winner), claim expiry, escalation at the exact minute, per-case access with an audit record on refusal, resumable uploads after a dropped connection, tamper detection on signed reports, addenda that leave the original unchanged, and the clinical term list in translation.
 - **An end-to-end test** ([`frontend/e2e/two-am-emergency.spec.ts`](frontend/e2e/two-am-emergency.spec.ts)) plays the 2 a.m. story on preview in a real browser: a test physician sends an Emergency case written in Amharic, a test radiologist claims and signs it, and the public page confirms the KMS signature.
 - **CI** on every push: backend lint and tests, a frontend type check, lint and build, and a CDK type check.
 - [`docs/build-log.md`](docs/build-log.md) records, by date, what we built, the problems we hit and what we learned.

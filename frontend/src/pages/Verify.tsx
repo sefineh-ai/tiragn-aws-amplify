@@ -2,7 +2,6 @@
  * Public report verification (/verify/:code), opened by the QR code on every signed PDF.
  * Shows whether the report is genuine and unchanged, and who signed it when. No patient details.
  */
-import { useEffect } from 'react'
 import { Link, useParams } from 'react-router'
 import { Logo } from '../components/Logo'
 import { ErrorBox, IconAlert, IconCheck, Loading, useLoad } from '../components/ui'
@@ -10,6 +9,7 @@ import { ApiError, apiUrl, get } from '../lib/api'
 import { fmtTime } from '../lib/format'
 import { SiteFooter } from './Legal'
 import { LangSwitch, t } from '../lib/i18n'
+import { useTitle } from '../lib/title'
 
 interface Result {
   report_id: string; valid: boolean; case_number: string | null; examination: string | null
@@ -22,7 +22,7 @@ const tz = Intl.DateTimeFormat().resolvedOptions().timeZone
 export function Verify() {
   const { code = '' } = useParams()
   const { data, error, reload } = useLoad(() => get<Result>(`/verify/${encodeURIComponent(code)}`), [code])
-  useEffect(() => { document.title = `${t('Verify a report')} · Tiragn` }, [])
+  useTitle(t('Verify a report'))
   const notFound = error instanceof ApiError && error.status === 404
 
   return (

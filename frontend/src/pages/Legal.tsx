@@ -4,6 +4,7 @@
  * with SRS sections 4 and 8 when a feature changes.
  */
 import { useEffect, type ReactNode } from 'react'
+import { useTitle } from '../lib/title'
 import { Link } from 'react-router'
 import { Logo } from '../components/Logo'
 import { t } from '../lib/i18n'
@@ -20,10 +21,8 @@ function Contact() {
 }
 
 function LegalPage({ title, lead, children }: { title: string; lead: string; children: ReactNode }) {
-  useEffect(() => {
-    document.title = `${title} · Tiragn`
-    window.scrollTo(0, 0)
-  }, [title])
+  useTitle(title)
+  useEffect(() => { window.scrollTo(0, 0) }, [title])
   return (
     <div className="landing legal">
       <SiteNav />

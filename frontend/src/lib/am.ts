@@ -302,6 +302,9 @@ export const AM: Record<string, string> = {
   'Take the tour: follow a 2 a.m. emergency from upload to signed report. No sign-in required.':
     'ጉብኝቱን ይጀምሩ፦ ከሌሊቱ 8 ሰዓት የመጣን ድንገተኛ ጉዳይ ከመላኩ እስከ ተፈረመው ሪፖርት ይከተሉ። መግባት አያስፈልግም።',
   'Take the tour': 'ጉብኝቱን ይጀምሩ',
+  'Page not found': 'ገጹ አልተገኘም',
+  'There is no page at this address.': 'በዚህ አድራሻ ምንም ገጽ የለም።',
+  'Go to the home page': 'ወደ መነሻ ገጹ ይሂዱ',
   'The problem': 'ችግሩ',
   'The solution': 'መፍትሔው',
   'How it works': 'እንዴት እንደሚሠራ',

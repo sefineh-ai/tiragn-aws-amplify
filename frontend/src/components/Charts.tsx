@@ -67,17 +67,21 @@ function bar(x: number, y: number, w: number, h: number, r = 4) {
   return `M${x},${y}H${x + w - rr}Q${x + w},${y} ${x + w},${y + rr}V${y + h - rr}Q${x + w},${y + h} ${x + w - rr},${y + h}H${x}Z`
 }
 
-const niceMax = (v: number) => {
-  if (v <= 0) return 1
+/** Top of a minutes axis: a round time whose half also reads well (0, 1 h, 2 h; not 1 h 40 min). */
+const niceMinutes = (v: number) =>
+  [10, 20, 30, 60, 120, 240, 360, 480, 720, 1440, 2880].find((m) => m >= v) ?? Math.ceil(v / 2880) * 2880
+/** Top of a count axis: an even number, so the middle gridline is a whole number too. */
+const niceCount = (v: number) => {
+  if (v <= 2) return 2
   const p = 10 ** Math.floor(Math.log10(v))
-  return [1, 2, 2.5, 5, 10].map((m) => m * p).find((m) => m >= v) ?? v
+  return [1, 2, 4, 6, 10].map((m) => m * p).filter((m) => m % 2 === 0).find((m) => m >= v) ?? 10 * p
 }
 
 /** 24 columns of median turnaround by hour of submission (Ethiopian time); day hours blue, night orange. */
 export function HourlyTurnaround({ hours }: { hours: { hour: number; count: number; median_minutes: number | null }[] }) {
   const [tip, setTip] = useState<{ x: number; y: number; text: string } | null>(null)
   const W = 720, H = 220, L = 78, B = 28, T = 12 // L fits labels such as "4 h 10 min"
-  const max = niceMax(Math.max(0, ...hours.map((h) => h.median_minutes ?? 0)))
+  const max = niceMinutes(Math.max(0, ...hours.map((h) => h.median_minutes ?? 0)))
   const band = (W - L) / 24
   const bw = Math.min(24, band - 2)
   const y = (v: number) => T + (H - T - B) * (1 - v / max)
@@ -245,7 +249,7 @@ export function CoverageBar({ hours, date }: {
 export function CasesPerDay({ days }: { days: { date: string; submitted: number; reported: number }[] }) {
   const [tip, setTip] = useState<{ x: number; y: number; text: string } | null>(null)
   const W = 720, H = 160, L = 36, B = 24, T = 10
-  const max = niceMax(Math.max(1, ...days.map((d) => d.submitted)))
+  const max = niceCount(Math.max(1, ...days.map((d) => d.submitted)))
   const band = (W - L) / Math.max(1, days.length)
   const bw = Math.min(24, Math.max(2, band - 2))
   const y = (v: number) => T + (H - T - B) * (1 - v / max)
@@ -260,7 +264,7 @@ export function CasesPerDay({ days }: { days: { date: string; submitted: number;
           {[0, 0.5, 1].map((f) => (
             <g key={f}>
               <line x1={L} x2={W} y1={y(max * f)} y2={y(max * f)} stroke={C.grid} />
-              <text x={L - 6} y={y(max * f) + 4} textAnchor="end" className="tick">{Math.round(max * f)}</text>
+              <text x={L - 6} y={y(max * f) + 4} textAnchor="end" className="tick">{max * f}</text>
             </g>
           ))}
           {days.map((d, i) => {

@@ -100,7 +100,7 @@ export function CaseDetail() {
         </section>
         <section className="card">
           <h3>{t('Files')}</h3>
-          {c.files.length === 0 && <p className="muted small">{t('No files yet.')}</p>}
+          {c.files.length === 0 && !(canSeeImages && c.studies.some((s) => s.ingest_status === 'imported')) && <p className="muted small">{t('No files yet.')}</p>}
           <ul className="files">
             {c.files.map((f) => (
               <li key={f.id}>

@@ -10,6 +10,7 @@ import type { Me } from '../lib/types'
 import { SiteNav } from '../components/Layout'
 import { SiteFooter } from './Legal'
 import { lang, t } from '../lib/i18n'
+import { useTitle } from '../lib/title'
 
 
 
@@ -29,6 +30,7 @@ const STEP_PATH: Record<StepKey, Record<Me['role'], string>> = {
 const STEP_SIGNED_OUT: Record<StepKey, string> = { upload: '/cases/new', read: '/queue', report: '/cases' }
 
 export function Landing() {
+  useTitle(null)
   const { state } = useAuth()
   const signedIn = state.status === 'ready' || state.status === 'onboarding' || state.status === 'unverified' || state.status === 'suspended'
   const am = lang() === 'am'

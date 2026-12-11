@@ -9,11 +9,13 @@ import { useAuth } from './AuthProvider'
 import { Logo } from '../components/Logo'
 import { PasswordInput } from '../components/PasswordInput'
 import { LangSwitch, t } from '../lib/i18n'
+import { useTitle } from '../lib/title'
 
 /** Plain sentences for sign-in errors. Codes are the ones the aws-amplify skill documents;
  * anything else is described by its HTTP status, never by error.message. */
 
 function AuthShell({ title, children }: { title: string; children: React.ReactNode }) {
+  useTitle(t(title))
   return (
     <main className="auth">
       <div className="auth-card">
