@@ -197,3 +197,57 @@ def test_video_accounts_tell_the_story_from_new_york(accounts, monkeypatch):
         assert operator.run(db, {"ops": "video_accounts", "password": PASSWORD}) == {
             "error": "video accounts are for preview only"
         }
+
+
+def test_seeded_accounts_never_get_email(accounts, make_user):
+    """Seeded addresses (tour, test, video) have no inbox: email would only bounce and hurt the
+    sending reputation. Text messages still go to a seeded account that has a phone."""
+    users, _ = accounts
+    real = make_user("physician")
+    with dbm.session_scope() as db:
+        seeded = db.get(User, users["physician"][0])
+        assert seeded is not None
+        seeded.email = demo.VIDEO_ACCOUNTS["physician"]["email"]  # a seeded, non-judge account
+        seeded.phone = "+251911000001"
+        db.flush()
+        notify.notify(db, seeded, "report.critical", "Critical result", "Open the case.")
+        person = db.get(User, real.id)
+        assert person is not None
+        notify.notify(db, person, "report.critical", "Critical result", "Open the case.")
+        seeded_channels = set(
+            db.scalars(select(Notification.channel).where(Notification.user_id == seeded.id))
+        )
+        real_channels = set(db.scalars(select(Notification.channel).where(Notification.user_id == real.id)))
+    assert seeded_channels == {"in_app", "sms"}
+    assert real_channels == {"in_app", "sms", "email"}
+    from app.services import tour
+
+    assert {s["email"] for s in tour.ACCOUNTS.values()} <= demo.sample_emails()
+
+
+def test_shared_administrator_cannot_see_real_peoples_contact_details(client, accounts, make_user):
+    """Its password is public: a real person's email, phone and IP address stay hidden from it."""
+    users, _ = accounts
+    person = make_user("physician")
+    rows = client.get("/api/v1/admin/users", headers=headers(users, "admin")).json()
+    by_id = {r["id"]: r for r in rows}
+    assert by_id[str(person.id)]["email"] == demo.HIDDEN and by_id[str(person.id)]["phone"] is None
+    assert by_id[str(users["physician"][0])]["email"] == users["physician"][2]  # seeded: shown
+    # Searching by email would reveal who has an account: the shared account searches names only.
+    found = client.get("/api/v1/admin/users", params={"q": person.email}, headers=headers(users, "admin"))
+    assert found.json() == []
+    # The audit log carries no IP address for it.
+    client.get("/api/v1/me", headers=person.headers)
+    with dbm.session_scope() as db:
+        from app import audit
+
+        audit.record(db, person.id, "test.action", ip="198.51.100.7")
+    log = client.get("/api/v1/admin/audit", headers=headers(users, "admin")).json()
+    assert log and all(r["ip_address"] is None for r in log)
+
+    # A real administrator still sees everything.
+    admin = make_user("admin")
+    rows = client.get("/api/v1/admin/users", headers=admin.headers).json()
+    assert {r["id"]: r for r in rows}[str(person.id)]["email"] == person.email
+    log = client.get("/api/v1/admin/audit", headers=admin.headers).json()
+    assert any(r["ip_address"] == "198.51.100.7" for r in log)

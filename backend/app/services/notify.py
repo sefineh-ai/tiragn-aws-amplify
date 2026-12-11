@@ -72,6 +72,8 @@ def notify(
             continue
         if channel != "in_app" and demo.is_demo(user):
             continue  # shared demo accounts have no real inbox or phone
+        if channel == "email" and demo.is_sample(user):
+            continue  # seeded accounts' addresses have no inbox: sending would only bounce
         key = f"{dedupe}:{user.id}:{channel}" if dedupe else None
         stmt = (
             insert(Notification)

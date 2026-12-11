@@ -44,6 +44,7 @@ def list_radiologists(
             continue
         if status and status != "pending" and profile.verification_status != status:
             continue
+        hidden = demo.redact_for(admin, user)  # a real radiologist's documents stay private
         lics = db.scalars(
             select(License).where(License.radiologist_id == user.id).order_by(License.created_at.desc())
         )
@@ -51,7 +52,7 @@ def list_radiologists(
             {
                 "user_id": str(user.id),
                 "full_name": user.full_name,
-                "email": user.email,
+                "email": hidden["email"] if hidden else user.email,
                 "status": user.status,
                 "country": profile.country,
                 "modalities": profile.modalities,
@@ -64,14 +65,14 @@ def list_radiologists(
                         "id": str(lic.id),
                         "kind": lic.kind,
                         "title": lic.title,
-                        "license_number": lic.license_number,
+                        "license_number": demo.HIDDEN if hidden else lic.license_number,
                         "issuing_authority": lic.issuing_authority,
                         "country": lic.country,
                         "expires_on": lic.expires_on.isoformat() if lic.expires_on else None,
                         "verified": lic.verified_at is not None,
                         "declined": lic.declined_at is not None,
                         "document_url": storage.presign_get(lic.document_s3_key)
-                        if lic.document_s3_key and storage.head(lic.document_s3_key)
+                        if lic.document_s3_key and not hidden and storage.head(lic.document_s3_key)
                         else None,
                     }
                     for lic in lics
@@ -188,14 +189,23 @@ def list_users(
     db: Session = Depends(get_session),
     role: str | None = Query(None, max_length=20),
     q: str | None = Query(None, max_length=100),
-) -> list[User]:
+) -> list[UserOut]:
     stmt = select(User)
     if role:
         stmt = stmt.where(User.role == role)
     if q:
         like = f"%{q.lower()}%"
-        stmt = stmt.where(func.lower(User.full_name).like(like) | func.lower(User.email).like(like))
-    return list(db.scalars(stmt.order_by(User.created_at.desc()).limit(500)))
+        if demo.is_demo(admin):  # the shared account searches names only: emails stay hidden
+            stmt = stmt.where(func.lower(User.full_name).like(like))
+        else:
+            stmt = stmt.where(func.lower(User.full_name).like(like) | func.lower(User.email).like(like))
+    users = db.scalars(stmt.order_by(User.created_at.desc()).limit(500))
+    out = []
+    for user in users:
+        row = UserOut.model_validate(user)
+        hidden = demo.redact_for(admin, user)
+        out.append(row.model_copy(update=hidden) if hidden else row)
+    return out
 
 
 @router.post("/users", response_model=UserOut, status_code=201)
@@ -399,7 +409,8 @@ def search_audit(
             "case_id": str(a.case_id) if a.case_id else None,
             "target_type": a.target_type,
             "target_id": a.target_id,
-            "ip_address": a.ip_address,
+            # The shared administrator's password is public: no one's address is shown to it.
+            "ip_address": None if demo.is_demo(admin) else a.ip_address,
             "details": a.details,
         }
         for a, name in rows

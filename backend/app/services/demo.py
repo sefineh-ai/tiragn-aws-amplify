@@ -99,6 +99,30 @@ def is_demo(user: User) -> bool:
     return user.email.lower() in EMAILS
 
 
+def sample_emails() -> frozenset[str]:
+    """Every account Tiragn seeds itself: the judges' demo accounts, the end-to-end test's, the
+    demo video's and the tour's. Their addresses have no inbox, so they never get email."""
+    from app.services import tour  # tour imports services that import this module
+
+    specs = [*ACCOUNTS.values(), *TEST_ACCOUNTS.values(), *VIDEO_ACCOUNTS.values(), *tour.ACCOUNTS.values()]
+    return frozenset(spec["email"].lower() for spec in specs)
+
+
+def is_sample(user: User) -> bool:
+    return user.email.lower() in sample_emails()
+
+
+HIDDEN = "Hidden on the shared account"
+
+
+def redact_for(viewer: User, user: User) -> dict[str, Any] | None:
+    """What the shared administrator may not see about a real person: its password is public, so
+    a real account's email and phone are hidden from it (None: nothing to hide)."""
+    if not is_demo(viewer) or is_sample(user):
+        return None
+    return {"email": HIDDEN, "phone": None}
+
+
 def guard(user: User) -> None:
     """Refuse a change that would affect the other people sharing this account."""
     if is_demo(user):

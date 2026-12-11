@@ -16,9 +16,49 @@
     <meta property="og:title" content="Tiragn · Radiology reports for Ethiopia, day and night" />
     <meta property="og:description" content="Upload a Scan, get a signed radiology report. Day cases are read by radiologists in Ethiopia; night cases by radiologists in the United States." />
     <meta name="twitter:card" content="summary_large_image" />
+    <meta property="og:url" content="https://tiragn.amplify.app/" />
+    <meta property="og:image" content="https://tiragn.amplify.app/og.png" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:image:alt" content="Tiragn: our radiologists read your Scan, day and night" />
+    <meta name="twitter:image" content="https://tiragn.amplify.app/og.png" />
   </head>
   <body>
-    <div id="root"></div>
+    <div id="root">
+      <!-- The landing page as plain HTML, for readers that do not run JavaScript. React replaces it
+           on load; keep it in step with src/pages/Landing.tsx. -->
+      <main style="max-width: 46rem; margin: 0 auto; padding: 2rem 1.25rem; line-height: 1.6">
+        <p><strong>Tiragn</strong> (ጥራኝ) · Teleradiology for Ethiopia</p>
+        <h1>Our Radiologists read your Scan, day and night.</h1>
+        <p>Upload your X-ray, CT or MRI Scan from a hospital, clinic or home. Our radiologists study your case carefully, then send you a signed report. If they find something critical, you also get an email right away.</p>
+        <p><a href="/tour">Take the tour: follow a 2 a.m. emergency from upload to signed report. No sign-in required.</a></p>
+        <h2>The problem: one radiologist for every 350,000 people.</h2>
+        <p>“Ethiopia’s estimated population is around 120 million, yet the radiologist-to-population ratio is alarmingly low at 1:350,000.” (Mekonen et al., “Artificial Intelligence in Radiology for Ethiopia”, Ethiopian Journal of Health Sciences, 2024.)</p>
+        <h2>The solution: send the Scan, not the patient.</h2>
+        <p>One secure platform connects every waiting Scan with our qualified radiologists on duty, building a national radiology service from the radiologists who already exist.</p>
+        <ul>
+          <li><strong>24 hours:</strong> day cases are read in Ethiopia; night cases in the United States.</li>
+          <li><strong>In minutes:</strong> an unclaimed Emergency case alerts all of our eligible radiologists.</li>
+          <li><strong>1 text message:</strong> critical findings reach the referring physician by SMS once the report is signed.</li>
+        </ul>
+        <h2>How it works: from the scanner to a signed report</h2>
+        <ol>
+          <li><strong>Upload.</strong> Add DICOM files, a ZIP or photos of the films, and the upload picks up where it stopped if the connection drops.</li>
+          <li><strong>Read.</strong> Our radiologist on duty claims the case and opens the images in a secure viewer, with Emergency cases always at the top of the queue.</li>
+          <li><strong>Report.</strong> Our radiologist signs the report. You download it as a PDF and can message them with any question.</li>
+        </ol>
+        <h2>Day and night</h2>
+        <p>Day cases, 08:00 to 20:00 Ethiopian time, are read by radiologists in Ethiopia. Night cases, 20:00 to 08:00, are read by radiologists in the United States.</p>
+        <h2>Medical images stay private</h2>
+        <ul>
+          <li><strong>Verified radiologists.</strong> An administrator checks every medical license before our radiologists can read.</li>
+          <li><strong>Two-factor sign-in</strong> for every account that wants it.</li>
+          <li><strong>Access checked on every image.</strong> Only the people on a case can open its images, and every view is logged.</li>
+          <li><strong>Signed and sealed.</strong> A signed report cannot be changed; corrections are added as dated addenda.</li>
+        </ul>
+        <p><a href="/sign-up">Create account</a> · <a href="/sign-in">Sign in</a> · <a href="/verify/RPT-4CAB-E798-235A">Verify a signed report</a> · <a href="/privacy">Privacy Policy</a> · <a href="/terms">Terms of Service</a></p>
+      </main>
+    </div>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>
