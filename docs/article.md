@@ -254,7 +254,7 @@ We entered Tiragn in the #social-good category because it takes on one of the mo
 - **Live app:** [https://tiragn.amplify.app](https://tiragn.amplify.app)
 - **Five-minute tour, no sign-in:** [https://tiragn.amplify.app/tour](https://tiragn.amplify.app/tour)
 - **Source code (MIT License):** [https://github.com/sefineh-ai/tiragn-aws-amplify](https://github.com/sefineh-ai/tiragn-aws-amplify)
-- **Demo video:** [ADD THE VIDEO LINK]
+- **Demo video:** [https://youtu.be/cnoTKR24YcA](https://youtu.be/cnoTKR24YcA)
 - **Check a signed report:** [https://tiragn.amplify.app/verify/RPT-4CAB-E798-235A](https://tiragn.amplify.app/verify/RPT-4CAB-E798-235A)
 - **The reason for every design choice:** [docs/architecture.md](https://github.com/sefineh-ai/tiragn-aws-amplify/blob/main/docs/architecture.md), and the dated [build log](https://github.com/sefineh-ai/tiragn-aws-amplify/blob/main/docs/build-log.md) this article was written from
 

@@ -2,7 +2,7 @@
 
 ![Tiragn: our radiologists read your scan, day and night](docs/screenshots/banner.png)
 
-**[Live app](https://tiragn.amplify.app)** &nbsp;·&nbsp; **[Five-minute tour, no sign-in](https://tiragn.amplify.app/tour)** &nbsp;·&nbsp; **[Try every role](#try-it-yourself)** &nbsp;·&nbsp; **[Verify a signed report](https://tiragn.amplify.app/verify/RPT-4CAB-E798-235A)**
+**[Live app](https://tiragn.amplify.app)** &nbsp;·&nbsp; **[Five-minute tour, no sign-in](https://tiragn.amplify.app/tour)** &nbsp;·&nbsp; **[Demo video](https://youtu.be/cnoTKR24YcA)** &nbsp;·&nbsp; **[Try every role](#try-it-yourself)** &nbsp;·&nbsp; **[Verify a signed report](https://tiragn.amplify.app/verify/RPT-4CAB-E798-235A)**
 
 [![CI](https://github.com/sefineh-ai/tiragn-aws-amplify/actions/workflows/ci.yml/badge.svg)](https://github.com/sefineh-ai/tiragn-aws-amplify/actions/workflows/ci.yml)
 [![Uptime](https://github.com/sefineh-ai/tiragn-aws-amplify/actions/workflows/uptime.yml/badge.svg)](https://github.com/sefineh-ai/tiragn-aws-amplify/actions/workflows/uptime.yml)
