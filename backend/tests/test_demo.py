@@ -4,6 +4,7 @@ account, and unable to change anything that would lock out the others sharing th
 from __future__ import annotations
 
 import uuid
+from datetime import UTC, datetime
 
 import pytest
 from conftest import queued_case, token
@@ -162,4 +163,37 @@ def test_end_to_end_test_has_its_own_accounts_outside_coverage(accounts, monkeyp
     with dbm.session_scope() as db:
         assert operator.run(db, {"ops": "test_accounts", "password": PASSWORD}) == {
             "error": "test accounts are for preview only"
+        }
+
+
+def test_video_accounts_tell_the_story_from_new_york(accounts, monkeypatch):
+    """The demo video's accounts: our radiologist in New York, on duty through the Ethiopian night
+    with a US license, and a physician in Addis Ababa who uses Tiragn in Amharic and gets the text
+    message on the given phone. Refused in production and with a malformed phone."""
+    from app.config import get_settings
+    from app.services import coverage
+
+    with dbm.session_scope() as db:
+        out = operator.run(db, {"ops": "video_accounts", "password": PASSWORD, "phone": "+251911234567"})
+    assert out == {
+        "accounts": ["video-radiologist@tiragn.com.et", "video-physician@tiragn.com.et"],
+        "physician_phone_set": True,
+    }
+    with dbm.session_scope() as db:
+        rad = db.scalars(select(User).where(User.email == "video-radiologist@tiragn.com.et")).one()
+        doc = db.scalars(
+            select(License).where(License.radiologist_id == rad.id, License.kind == "license")
+        ).one()
+        assert (rad.full_name, rad.timezone) == ("Dr. Rachel Morgan", "America/New_York")
+        assert (doc.country, doc.issuing_authority) == ("US", "New York State Education Department")
+        two_am = datetime(2026, 12, 11, 23, 0, tzinfo=UTC)  # 02:00 in Addis Ababa, 18:00 in New York
+        assert rad.id in {r.user_id for r in coverage.on_duty(db, two_am)}
+        doc_ = db.scalars(select(User).where(User.email == "video-physician@tiragn.com.et")).one()
+        assert (doc_.full_name, doc_.language, doc_.phone) == ("Dr. Selam Getachew", "am", "+251911234567")
+    with dbm.session_scope() as db:
+        assert "error" in operator.run(db, {"ops": "video_accounts", "password": PASSWORD, "phone": "0911"})
+    monkeypatch.setattr(get_settings(), "environment", "production")
+    with dbm.session_scope() as db:
+        assert operator.run(db, {"ops": "video_accounts", "password": PASSWORD}) == {
+            "error": "video accounts are for preview only"
         }

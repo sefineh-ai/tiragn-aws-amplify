@@ -10,6 +10,7 @@ password and re-approves the radiologist).
 
 from __future__ import annotations
 
+import re
 import uuid
 from datetime import UTC, date, datetime, time
 from typing import Any
@@ -64,6 +65,34 @@ TEST_ACCOUNTS: dict[str, dict[str, Any]] = {
         "tz": "Africa/Addis_Ababa",
     },
 }
+
+# The demo video's story accounts, as in the article: a referring physician in Addis Ababa who uses
+# Tiragn in Amharic, and our radiologist reading from New York through the Ethiopian night
+# (noon to midnight in New York is 20:00 to 08:00 in Addis Ababa in winter), so the Emergency alert
+# reaches her screen. Preview only; the physician's phone is passed to the command, never stored here.
+VIDEO_ACCOUNTS: dict[str, dict[str, Any]] = {
+    "radiologist": {
+        "email": "video-radiologist@tiragn.com.et",
+        "name": "Dr. Rachel Morgan",
+        "role": "radiologist",
+        "tz": "America/New_York",
+        "country": "US",
+        "shift": (time(12), time(0)),
+        "license": {
+            "number": "NYSED-RAD-SAMPLE",
+            "authority": "New York State Education Department",
+            "country": "US",
+        },
+    },
+    "physician": {
+        "email": "video-physician@tiragn.com.et",
+        "name": "Dr. Selam Getachew",
+        "role": "physician",
+        "tz": "Africa/Addis_Ababa",
+        "language": "am",
+    },
+}
+_ET_LICENSE = {"number": "EMOH-RAD-SAMPLE", "authority": "Ethiopian Ministry of Health", "country": "ET"}
 
 
 def is_demo(user: User) -> bool:
@@ -160,16 +189,16 @@ def _radiologist(db: Session, user: User, spec: dict[str, Any]) -> None:
                     radiologist_id=user.id, weekday=day, start_local=start, end_local=end, timezone=spec["tz"]
                 )
             )
-    name = spec["name"]
+    name, lic = spec["name"], spec.get("license", _ET_LICENSE)
     _document(
         db,
         user,
         "license",
         "Practicing license",
-        ["Sample practicing license", name, "Ethiopian Ministry of Health"],
-        license_number="EMOH-RAD-SAMPLE",
-        issuing_authority="Ethiopian Ministry of Health",
-        country="ET",
+        ["Sample practicing license", name, lic["authority"]],
+        license_number=lic["number"],
+        issuing_authority=lic["authority"],
+        country=lic["country"],
         expires_on=date(2028, 12, 31),
     )
     _document(db, user, "cv", "Curriculum vitae", ["Sample curriculum vitae", name, "Radiologist"])
@@ -189,6 +218,23 @@ def ensure_test_accounts(db: Session, password: str) -> dict[str, Any]:
     if len(password) < 12:  # FR-SEC-15
         return {"error": "the password must have at least 12 characters"}
     return {"accounts": _ensure(db, password, TEST_ACCOUNTS)}
+
+
+def ensure_video_accounts(db: Session, password: str, phone: str | None = None) -> dict[str, Any]:
+    """The demo video's story accounts (VIDEO_ACCOUNTS), never in production. `phone` (E.164)
+    goes on the physician, so the signed report's text message reaches a real phone."""
+    if get_settings().environment == "production":
+        return {"error": "video accounts are for preview only"}
+    if len(password) < 12:  # FR-SEC-15
+        return {"error": "the password must have at least 12 characters"}
+    if phone and not re.fullmatch(r"\+[1-9][0-9]{7,14}", phone):
+        return {"error": "the phone number must be in international format, such as +251911234567"}
+    done = _ensure(db, password, VIDEO_ACCOUNTS)
+    if phone:
+        email = VIDEO_ACCOUNTS["physician"]["email"]
+        physician = db.scalars(select(User).where(func.lower(User.email) == email)).one()
+        physician.phone = phone
+    return {"accounts": done, "physician_phone_set": bool(phone)}
 
 
 def _ensure(db: Session, password: str, accounts: dict[str, dict[str, Any]]) -> list[str]:
@@ -215,6 +261,8 @@ def _ensure(db: Session, password: str, accounts: dict[str, dict[str, Any]]) -> 
             db.add(user)
             db.flush()
         user.full_name, user.status, user.timezone = spec["name"], "active", spec["tz"]
+        if "language" in spec:
+            user.language = spec["language"]
         signin_admin.verify_email(sub)
         if spec["role"] == "radiologist":
             _radiologist(db, user, spec)

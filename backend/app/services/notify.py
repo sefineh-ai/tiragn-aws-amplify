@@ -10,6 +10,7 @@ name: only the case number and a link (FR-SEC-11).
 from __future__ import annotations
 
 import logging
+import re
 import uuid
 from datetime import UTC, datetime
 from functools import lru_cache
@@ -147,6 +148,26 @@ def link_for(row: Notification) -> str:
     return f"{base}/cases/{row.case_id}" if row.case_id else base
 
 
+_ETHIOPIC = re.compile("[\u1200-\u139f\u2d80-\u2ddf\uab00-\uab2f]")
+
+
+def sms_parts(text: str) -> int:
+    """How many parts a carrier bills for `text`. Text outside plain ASCII, Amharic included,
+    goes as UCS-2: 70 characters in one part, 67 per part once split (160 and 153 otherwise)."""
+    single, per_part = (70, 67) if any(ord(ch) > 127 for ch in text) else (160, 153)
+    return 1 if len(text) <= single else -(-len(text) // per_part)
+
+
+def sms_text(row: Notification) -> str:
+    """FR-NTF-01: the title and a link to the case. The body joins them only while the message
+    fits in two parts: each part is billed at the destination's rate, and with the body an
+    Amharic text needs three. Amharic ends its sentence with the Ethiopic full stop."""
+    stop = "።" if _ETHIOPIC.search(row.title) else "."
+    link = link_for(row)
+    full = f"{row.title}{stop} {row.body} {link}"
+    return full if sms_parts(full) <= 2 else f"{row.title}{stop} {link}"
+
+
 def _email_html(title: str, body: str, link: str, language: str = "en") -> str:
     from html import escape
 
@@ -205,7 +226,7 @@ def deliver(db: Session, notification_id: uuid.UUID) -> Notification | None:
         elif row.channel == "sms":
             params = {
                 "DestinationPhoneNumber": user.phone or "",
-                "MessageBody": f"{row.title}. {row.body} {link_for(row)}"[:400],
+                "MessageBody": sms_text(row),
                 "MessageType": "TRANSACTIONAL",
             }
             if s.sms_origination_identity:

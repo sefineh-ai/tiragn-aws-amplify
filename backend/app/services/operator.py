@@ -17,6 +17,8 @@
   (administrator, radiologist, referring physician) with this password (`app/services/demo.py`).
 - `{"ops": "test_accounts", "password": ...}`: the same for the end-to-end test's own radiologist
   and physician (`demo.TEST_ACCOUNTS`); refused in production.
+- `{"ops": "video_accounts", "password": ..., "phone": optional}`: the demo video's story accounts
+  (`demo.VIDEO_ACCOUNTS`), with the physician's phone for the text-message scene; refused in production.
 """
 
 from __future__ import annotations
@@ -103,6 +105,10 @@ def run(db: Session, event: dict[str, Any]) -> dict[str, Any]:
         from app.services import demo
 
         return demo.ensure_test_accounts(db, str(event.get("password") or ""))
+    if op == "video_accounts":
+        from app.services import demo
+
+        return demo.ensure_video_accounts(db, str(event.get("password") or ""), event.get("phone") or None)
     return {"error": f"unknown operator command: {op}"}
 
 

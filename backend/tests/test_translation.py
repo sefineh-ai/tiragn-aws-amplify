@@ -272,3 +272,67 @@ def test_queue_page_translates_all_cases_within_one_budget(client, make_user, mo
     mine = [r for r in rows if r["id"] in ids]
     assert all(r["translations"]["clinical_question"]["lang"] == "en" for r in mine)
     assert sorted(r["image_count"] for r in mine) == [0, 0, 0, 7]  # summed per case, in one query
+
+
+def test_text_messages_stay_within_two_billed_parts(make_user, monkeypatch):
+    """With the body sentence and the case link, an Amharic text needed three parts, which the
+    account's monthly SMS limit refused (FR-NTF-01): it now carries the title and the link."""
+    import uuid
+
+    from app.db import session_scope
+    from app.models import Notification, User
+    from app.services import notify
+
+    assert notify.sms_parts("a" * 160) == 1 and notify.sms_parts("a" * 161) == 2
+    assert (
+        notify.sms_parts("ሀ" * 70) == 1
+        and notify.sms_parts("ሀ" * 71) == 2
+        and notify.sms_parts("ሀ" * 135) == 3
+    )
+
+    monkeypatch.setattr(get_settings(), "frontend_url", "https://tiragn.amplify.app")
+    case_id = uuid.uuid4()
+    link = f"https://tiragn.amplify.app/cases/{case_id}"
+    am = Notification(
+        title="የጉዳይ TRG-000038 ሪፖርት ዝግጁ ነው",
+        body="የራዲዮሎጂ ሪፖርትዎ ተፈርሟል። ለማውረድ ወደ ጥራኝ ይግቡ።",
+        case_id=case_id,
+        channel="sms",
+    )
+    assert notify.sms_parts(f"{am.title}። {am.body} {link}") == 3
+    assert notify.sms_text(am) == f"የጉዳይ TRG-000038 ሪፖርት ዝግጁ ነው። {link}"
+    assert notify.sms_parts(notify.sms_text(am)) == 2
+    en = Notification(
+        title="Report ready for case TRG-000038",
+        body="Your radiology report is signed. Sign in to download it.",
+        case_id=case_id,
+        channel="sms",
+    )
+    assert notify.sms_text(en) == f"{en.title}. {en.body} {link}"  # English still fits with the body
+
+    sent: list[dict] = []
+
+    class FakeSms:
+        def send_text_message(self, **kw):
+            sent.append(kw)
+            return {"MessageId": "s-1"}
+
+    monkeypatch.setattr(get_settings(), "notify_backend", "aws")
+    monkeypatch.setattr(notify, "_sms", lambda: FakeSms())
+    physician = make_user("physician")
+    with session_scope() as db:
+        user = db.get(User, physician.id)
+        assert user is not None
+        user.language, user.phone = "am", "+251911234567"
+        rows = notify.notify(
+            db,
+            user,
+            "report.critical",
+            "CRITICAL result for case TRG-000038",
+            "Our radiologist flagged a critical finding. Please review the report now.",
+        )
+        sms_id = next(r.id for r in rows if r.channel == "sms")
+    with session_scope() as db:
+        notify.deliver(db, sms_id)
+    assert sent[0]["MessageBody"].startswith("አስቸኳይ ውጤት፦ ጉዳይ TRG-000038።")
+    assert notify.sms_parts(sent[0]["MessageBody"]) <= 2
