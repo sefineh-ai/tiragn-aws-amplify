@@ -29,3 +29,6 @@ htmlcov/
 # Playwright output: traces can hold sign-in traffic
 frontend/test-results/
 frontend/playwright-report/
+
+# Agent instructions, kept local
+CLAUDE.md

@@ -11,9 +11,7 @@
 | `tiragn-mark.svg` / `tiragn-mark-dark.svg` | Dial alone, light / dark backgrounds |
 | `tiragn-app-icon.svg` | Dial on a teal tile: favicon, app icons, social avatars |
 
-Each SVG has PNG copies with a transparent background: logos at 2400 and 600 px wide (`tiragn-logo-2400.png`, `tiragn-logo-600.png`, and the `-dark` versions), and marks and the app icon at 1024 and 256 px.
-
-To regenerate every file in this folder (SVG and PNG), plus `frontend/public/favicon.svg`, `logo-mark*.svg` and the PNG icons, run `python3 scripts/logo.py` from `frontend/`. Do not edit the SVGs by hand.
+To regenerate the SVGs in this folder (the script also writes PNG copies, which are not kept), plus `frontend/public/favicon.svg`, `logo-mark*.svg` and the PNG icons, run `python3 scripts/logo.py` from `frontend/`. Do not edit the SVGs by hand.
 
 **Colors.** Brand `#025672`, dark `#013d51`, tint `#e8f3f6`, night `#f47230`, day on dark `#7cc7dd`.
 
