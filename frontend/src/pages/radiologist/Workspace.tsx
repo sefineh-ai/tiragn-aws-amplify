@@ -10,6 +10,7 @@ import type { CaseDetail, Report, Template } from '../../lib/types'
 import { ReportView } from '../CaseDetail'
 import { Viewer } from './Viewer'
 import { Bilingual } from '../../components/Bilingual'
+import { PasswordInput } from '../../components/PasswordInput'
 
 const KEYS = ['clinical_information', 'technique', 'comparison', 'findings', 'impression', 'recommendations'] as const
 const TITLES: Record<string, string> = {
@@ -186,7 +187,7 @@ function SignDialog({ title, withText, onClose, onSign }: {
       <form onSubmit={submit} className="stack">
         {withText && <label>Addendum<textarea rows={5} required maxLength={10000} value={text} onChange={(e) => setText(e.target.value)} /></label>}
         <p className="small muted">Signing locks the report. Confirm it is you.</p>
-        <label>Password<input type="password" autoComplete="current-password" required value={password} onChange={(e) => setPassword(e.target.value)} /></label>
+        <label>Password<PasswordInput autoComplete="current-password" required value={password} onChange={(e) => setPassword(e.target.value)} /></label>
         {twoFactor && <label>Authenticator code<input inputMode="numeric" autoComplete="one-time-code" pattern="[0-9]{6}" maxLength={6} required value={code} onChange={(e) => setCode(e.target.value)} /></label>}
         {error && <p className="error">{error}</p>}
         <button className="primary" disabled={busy}>{busy ? 'Signing…' : 'Sign'}</button>

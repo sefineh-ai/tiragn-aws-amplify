@@ -76,8 +76,35 @@ export function Modal({ title, onClose, children }: { title: string; onClose: ()
   return (
     <div className="modal-backdrop" onClick={onClose}>
       <div className="modal" role="dialog" aria-modal aria-label={title} onClick={(e) => e.stopPropagation()}>
-        <header><h2>{title}</h2><button className="link" onClick={onClose} aria-label={t('Close')}><IconClose size={18} /></button></header>
+        <header><h2>{title}</h2><button className="link modal-close" onClick={onClose} aria-label={t('Close')}><IconClose size={18} /></button></header>
         {children}
+      </div>
+    </div>
+  )
+}
+
+/** A confirmation in Tiragn's own style, in place of the browser's confirm() box. The safe choice
+ * (keep) has the focus, so Enter or Escape never does the destructive action by accident. */
+export function ConfirmDialog({ title, children, confirmLabel, busyLabel, keepLabel, busy, error, onConfirm, onClose }: {
+  title: string; children: ReactNode; confirmLabel: string; busyLabel: string; keepLabel: string
+  busy: boolean; error?: string; onConfirm: () => void; onClose: () => void
+}) {
+  useEffect(() => {
+    const k = (e: KeyboardEvent) => { if (e.key === 'Escape' && !busy) onClose() }
+    addEventListener('keydown', k)
+    return () => removeEventListener('keydown', k)
+  }, [onClose, busy])
+  return (
+    <div className="modal-backdrop" onClick={busy ? undefined : onClose}>
+      <div className="modal modal-confirm" role="alertdialog" aria-modal aria-labelledby="confirm-title" aria-describedby="confirm-text" onClick={(e) => e.stopPropagation()}>
+        <span className="modal-confirm-icon" aria-hidden="true"><IconAlert size={24} /></span>
+        <h2 id="confirm-title">{title}</h2>
+        <div id="confirm-text" className="modal-confirm-text">{children}</div>
+        {error && <p className="error small" role="alert">{error}</p>}
+        <div className="modal-actions">
+          <button className="ghost" autoFocus disabled={busy} onClick={onClose}>{keepLabel}</button>
+          <button className="danger-fill" disabled={busy} onClick={onConfirm}>{busy ? busyLabel : confirmLabel}</button>
+        </div>
       </div>
     </div>
   )

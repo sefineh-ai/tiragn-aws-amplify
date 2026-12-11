@@ -1,21 +1,38 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router'
 import { useAuth, useMe } from '../auth/AuthProvider'
 import { get, patch, post } from '../lib/api'
 import { subscribe } from '../lib/realtime'
 import { fmtTime } from '../lib/format'
-import type { Notification } from '../lib/types'
+import type { Me, Notification } from '../lib/types'
 import { useLoad } from './ui'
 import { Logo } from './Logo'
 import { LangSwitch, lang, onLangChange, t, useLang } from '../lib/i18n'
 
+/** The pages of each role. Patients and referring physicians have one (their cases), reached from the
+ * site menu's app link; our radiologists and the administrators get a row of tabs under the menu. */
 const NAV: Record<string, [string, string][]> = {
-  // "New case" is the primary button on the cases page, not a second menu item.
   patient: [['/cases', 'My cases']],
   physician: [['/cases', 'Cases']],
   radiologist: [['/queue', 'Queue'], ['/my-cases', 'My cases'], ['/assistant', 'AI assistant'], ['/profile', 'Profile & schedule']],
   admin: [['/admin', 'Dashboard'], ['/admin/radiologists', 'Radiologists'], ['/admin/cases', 'Cases'],
     ['/admin/users', 'Users'], ['/admin/audit', 'Audit log'], ['/assistant', 'AI assistant'], ['/admin/settings', 'Settings']],
+}
+
+/** The landing page's sections: the site menu on every page links to them. */
+export const SECTIONS = [
+  { id: 'problem', label: 'The problem' },
+  { id: 'solution', label: 'The solution' },
+  { id: 'how', label: 'How it works' },
+  { id: 'coverage', label: 'Day and night' },
+  { id: 'safety', label: 'Safety' },
+]
+
+const APP_LINK: Record<Me['role'], string> = {
+  patient: 'My cases',
+  physician: 'Cases',
+  radiologist: 'Reading queue',
+  admin: 'Dashboard',
 }
 
 const URGENT = new Set(['queue.emergency', 'case.escalated', 'report.critical'])
@@ -30,8 +47,6 @@ const IconBell = () => (
 
 export function Layout() {
   const me = useMe()
-  const { signOut } = useAuth()
-  const [menu, setMenu] = useState(false)
   // Full-screen pages (the AI assistant) fill the window below the header and scroll inside.
   const full = useLocation().pathname === '/assistant'
   // FR-WEB-10: patients and referring physicians choose Amharic or English, and their text messages
@@ -48,24 +63,106 @@ export function Layout() {
   }, [me.language, chooses, setLang])
   return (
     <div className={`app${full ? ' app-full' : ''}`}>
-      <header className={`topbar${menu ? ' menu-open' : ''}`}>
-        <Link to="/" className="brand" aria-label="Tiragn home"><Logo /></Link>
-        <button className="menu-btn" aria-expanded={menu} aria-label={menu ? t('Close menu') : t('Open menu')} onClick={() => setMenu(!menu)}>
-          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true">
-            {menu ? <path d="M6 6l12 12M18 6L6 18" /> : <path d="M4 7h16M4 12h16M4 17h16" />}
-          </svg>
-        </button>
-        <nav className={menu ? 'open' : ''} onClick={() => setMenu(false)}>
-          {NAV[me.role].map(([to, label]) => <NavLink key={to} to={to} end>{t(label)}</NavLink>)}
+      <SiteNav showLang={chooses} extra={<Bell tz={me.timezone} />} />
+      {NAV[me.role].length > 1 && (
+        <nav className="app-tabs" aria-label={t('Pages')}>
+          <div className="app-tabs-inner">
+            {NAV[me.role].map(([to, label]) => <NavLink key={to} to={to} end>{t(label)}</NavLink>)}
+          </div>
         </nav>
-        <div className="top-right">
-          {chooses && <LangSwitch className="topbar-lang" />}
-          <Bell tz={me.timezone} />
-          <Account name={me.full_name} email={me.email} role={t(ROLE_LABEL[me.role])} onSignOut={signOut} />
-        </div>
-      </header>
+      )}
       <main className="content"><Outlet /></main>
     </div>
+  )
+}
+
+/** The site menu, the same on every page: the landing page's sections, the language, the tour, and then
+ * Sign in and Create account, or, once signed in, the link into the app, the notifications and the
+ * account menu. On the landing page the section links scroll; elsewhere they open the landing page there. */
+export function SiteNav({ onLanding = false, showLang = true, extra }: { onLanding?: boolean; showLang?: boolean; extra?: ReactNode }) {
+  const { state, signOut } = useAuth()
+  const signedIn = state.status === 'ready' || state.status === 'onboarding' || state.status === 'unverified' || state.status === 'suspended'
+  const me = state.status === 'ready' ? state.me : null
+  const appLink = t(me ? APP_LINK[me.role] : 'Continue')
+  const [open, setOpen] = useState(false)
+  const [scrolled, setScrolled] = useState(false)
+
+  useEffect(() => {
+    const onScroll = () => setScrolled(window.scrollY > 8)
+    onScroll()
+    window.addEventListener('scroll', onScroll, { passive: true })
+    return () => window.removeEventListener('scroll', onScroll)
+  }, [])
+
+  useEffect(() => {
+    if (!open) return
+    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') setOpen(false) }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [open])
+
+  // scroll-spy (landing page only): the link of the section in view is highlighted
+  const [active, setActive] = useState('')
+  useEffect(() => {
+    if (!onLanding) return
+    const seen = new Map<string, boolean>()
+    const io = new IntersectionObserver((entries) => {
+      entries.forEach((e) => seen.set(e.target.id, e.isIntersecting))
+      setActive(SECTIONS.find((sec) => seen.get(sec.id))?.id ?? '')
+    }, { rootMargin: '-45% 0px -50% 0px' })
+    SECTIONS.forEach((sec) => { const el = document.getElementById(sec.id); if (el) io.observe(el) })
+    return () => io.disconnect()
+  }, [onLanding])
+
+  const close = () => setOpen(false)
+  const toTop = () => { close(); if (onLanding) window.scrollTo({ top: 0, behavior: 'smooth' }) }
+
+  return (
+    <header className={`lp-nav${scrolled || !onLanding ? ' scrolled' : ''}${open ? ' open' : ''}`}>
+      <div className="lp-nav-inner">
+        <Link to="/" className="lp-logo" onClick={toTop} aria-label="Tiragn home"><Logo /></Link>
+        <button
+          type="button" className="lp-menu-btn" aria-expanded={open} aria-controls="lp-menu"
+          aria-label={open ? t('Close menu') : t('Open menu')} onClick={() => setOpen((o) => !o)}
+        >
+          <svg width="24" height="24" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round">
+            {open ? <path d="M6 6l12 12M18 6L6 18" /> : <path d="M4 7h16M4 12h16M4 17h16" />}
+          </svg>
+        </button>
+        <nav id="lp-menu" className="lp-menu" aria-label="Main">
+          <ul className="lp-links">
+            {SECTIONS.map((s) => (
+              <li key={s.id}>
+                {onLanding
+                  ? <a href={`#${s.id}`} onClick={close} className={active === s.id ? 'active' : undefined} aria-current={active === s.id ? 'location' : undefined}>{t(s.label)}</a>
+                  : <Link to={`/#${s.id}`} onClick={close}>{t(s.label)}</Link>}
+              </li>
+            ))}
+          </ul>
+          <div className="lp-nav-actions">
+            {showLang && <LangSwitch className="lp-nav-link" />}
+            <Link to="/tour" className="lp-nav-link lp-nav-tour" onClick={close}>{t('Take the tour')}</Link>
+            {signedIn ? (
+              <Link to="/home" className="lp-nav-link lp-nav-app" onClick={close}>
+                {appLink}
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6" /></svg>
+              </Link>
+            ) : (
+              <>
+                <Link to="/sign-in" className="lp-nav-link" onClick={close}>{t('Sign in')}</Link>
+                <Link to="/sign-up" className="button primary" onClick={close}>{t('Create account')}</Link>
+              </>
+            )}
+          </div>
+        </nav>
+        {me && (
+          <div className="lp-account">
+            {extra}
+            <Account name={me.full_name} email={me.email} role={t(ROLE_LABEL[me.role])} onSignOut={signOut} home={{ to: '/home', label: appLink }} />
+          </div>
+        )}
+      </div>
+    </header>
   )
 }
 

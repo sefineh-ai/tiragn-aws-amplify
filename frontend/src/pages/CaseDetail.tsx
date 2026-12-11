@@ -5,7 +5,7 @@ import { Link, useParams } from 'react-router'
 import { useMe } from '../auth/AuthProvider'
 import { Messages } from '../components/Messages'
 import { Uploader } from '../components/Uploader'
-import { ErrorBox, IconAlert, Loading, PriorityBadge, StatusBadge, useLoad } from '../components/ui'
+import { ConfirmDialog, ErrorBox, IconAlert, Loading, PriorityBadge, StatusBadge, useLoad } from '../components/ui'
 import { ApiError, get, post } from '../lib/api'
 import { fmtBytes, fmtTime } from '../lib/format'
 import { subscribe } from '../lib/realtime'
@@ -25,6 +25,8 @@ export function CaseDetail() {
   const { data: c, error, reload } = useLoad(() => get<Case>(`/cases/${id}`), [id], 20_000)
   const [actionError, setActionError] = useState('')
   const [showImages, setShowImages] = useState(false)
+  const [askCancel, setAskCancel] = useState(false)
+  const [cancelling, setCancelling] = useState(false)
   useEffect(() => subscribe((ev, d) => { if (d?.case_id === id && ev.startsWith('case.')) reload() }), [id, reload])
 
   if (error) return <ErrorBox error={error} retry={reload} />
@@ -40,9 +42,17 @@ export function CaseDetail() {
       await post(`/cases/${id}/${path}`)
       setActionError('')
       reload()
+      return true
     } catch (e) {
       setActionError(e instanceof ApiError ? e.message : t('Something went wrong.'))
+      return false
     }
+  }
+  async function cancelCase() {
+    setCancelling(true)
+    const ok = await act('cancel')
+    setCancelling(false)
+    if (ok) setAskCancel(false)
   }
 
   return (
@@ -77,9 +87,16 @@ export function CaseDetail() {
             ))}
           </ol>
           {owner && ['draft', 'submitted', 'ingest_failed', 'queued'].includes(c.status) && (
-            <button className="link danger small" onClick={() => confirm(t('Cancel this case?')) && act('cancel')}>{t('Cancel case')}</button>
+            <button className="link danger small" onClick={() => { setActionError(''); setAskCancel(true) }}>{t('Cancel case')}</button>
           )}
-          {actionError && <p className="error small">{actionError}</p>}
+          {actionError && !askCancel && <p className="error small">{actionError}</p>}
+          {askCancel && (
+            <ConfirmDialog title={t('Cancel this case?')} confirmLabel={t('Cancel case')} busyLabel={t('Cancelling…')}
+              keepLabel={t('Keep the case')} busy={cancelling} error={actionError}
+              onConfirm={cancelCase} onClose={() => setAskCancel(false)}>
+              <p>{t('Case {n} will not be read by our radiologists, and a cancelled case cannot be reopened.', { n: c.case_number })}</p>
+            </ConfirmDialog>
+          )}
         </section>
         <section className="card">
           <h3>{t('Files')}</h3>

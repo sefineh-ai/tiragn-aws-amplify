@@ -4,43 +4,46 @@
  * FR-SHF, FR-NTF, FR-SEC); no invented statistics. Photos: docs/image-credits.md.
  */
 import { useEffect, useRef, useState, type ReactNode } from 'react'
-import { Link } from 'react-router'
+import { Link, useLocation } from 'react-router'
 import { useAuth } from '../auth/AuthProvider'
 import type { Me } from '../lib/types'
-import { Logo } from '../components/Logo'
-import { Account, ROLE_LABEL } from '../components/Layout'
+import { SiteNav } from '../components/Layout'
 import { SiteFooter } from './Legal'
-import { LangSwitch, lang, t } from '../lib/i18n'
+import { lang, t } from '../lib/i18n'
 
-const SECTIONS = [
-  { id: 'problem', label: 'The problem' },
-  { id: 'solution', label: 'The solution' },
-  { id: 'how', label: 'How it works' },
-  { id: 'coverage', label: 'Day and night' },
-  { id: 'safety', label: 'Safety' },
-]
 
-const APP_LINK: Record<Me['role'], string> = {
-  patient: 'My cases',
-  physician: 'Cases',
-  radiologist: 'Reading queue',
-  admin: 'Dashboard',
-}
 
 const HOURS = Array.from({ length: 24 }, (_, h) => h)
 /** Example schedule in Ethiopian time (EAT): Ethiopia 08:00-20:00, United States 20:00-08:00. */
 const isDay = (h: number) => h >= 8 && h < 20
 
+/** How it works: where each step leads (FR-WEB-02). Signed in, each role goes to the page where it does
+ * that step (a role that does not upload or read goes to its own case list). Signed out, the step goes to
+ * sign-in, which returns to the step's page afterwards; the app then sends each role where it belongs. */
+type StepKey = 'upload' | 'read' | 'report'
+const STEP_PATH: Record<StepKey, Record<Me['role'], string>> = {
+  upload: { patient: '/cases/new', physician: '/cases/new', radiologist: '/queue', admin: '/admin/cases' },
+  read: { patient: '/cases', physician: '/cases', radiologist: '/queue', admin: '/admin/cases' },
+  report: { patient: '/cases', physician: '/cases', radiologist: '/my-cases', admin: '/admin/cases' },
+}
+const STEP_SIGNED_OUT: Record<StepKey, string> = { upload: '/cases/new', read: '/queue', report: '/cases' }
+
 export function Landing() {
-  const { state, signOut } = useAuth()
+  const { state } = useAuth()
   const signedIn = state.status === 'ready' || state.status === 'onboarding' || state.status === 'unverified' || state.status === 'suspended'
-  const appLink = t(state.status === 'ready' ? APP_LINK[state.me.role] : 'Continue')
   const am = lang() === 'am'
+  // Arriving from another page's menu (/#how): scroll to that section once the page is drawn.
+  const { hash } = useLocation()
+  useEffect(() => {
+    if (hash) requestAnimationFrame(() => document.getElementById(hash.slice(1))?.scrollIntoView())
+  }, [hash])
+  const stepTo = (k: StepKey) => state.status === 'ready' ? STEP_PATH[k][state.me.role]
+    : signedIn ? STEP_SIGNED_OUT[k] : `/sign-in?next=${encodeURIComponent(STEP_SIGNED_OUT[k])}`
 
   return (
     <div className="landing">
       <a href="#main" className="lp-skip">{t('Skip to content')}</a>
-      <NavBar signedIn={signedIn} appLink={appLink} me={state.status === 'ready' ? state.me : null} onSignOut={signOut} />
+      <SiteNav onLanding />
 
       <section className="lp-hero" aria-labelledby="hero-title">
         <div className="lp-hero-media">
@@ -111,27 +114,29 @@ export function Landing() {
             <ol className="lp-flow" aria-label={t('How a Scan reaches our radiologists and the report comes back')}>
               <li className="lp-node">
                 <div className="lp-node-icon" aria-hidden="true"><IconScan /></div>
-                <h3>{am ? hl('*ምስሉ*') : <>The <S /></>}</h3>
+                <h3><CardLink to={stepTo('upload')}>{am ? hl('*ምስሉ*') : <>The <S /></>}</CardLink></h3>
                 <p>{t('Uploaded from a hospital, clinic or home with nothing more than a web browser.')}</p>
                 <ScanToken />
+                <span className="lp-flow-pdf" aria-hidden="true" />
                 <span className="lp-courier" aria-hidden="true" />
               </li>
               <li className="lp-node lp-node-hub">
                 <div className="lp-node-icon" aria-hidden="true"><img src="/logo-mark-dark.svg" alt="" width={56} height={56} /></div>
-                <h3>{t('Tiragn')}</h3>
+                <h3><CardLink to="/tour">{t('Tiragn')}</CardLink></h3>
                 <p>{am ? <>በሥራ ላይ ላለው የራዲዮሎጂ ባለሙያ ይልከዋል፦ <b>የቀን ጉዳዮች</b> በኢትዮጵያ፣ <b>የሌሊት ጉዳዮች</b> በአሜሪካ።</> : <>Sends it to our radiologists on duty: <b>day cases</b> in Ethiopia, <b>night cases</b> in the United States.</>}</p>
                 <ScanToken />
+                <span className="lp-flow-pdf" aria-hidden="true" />
               </li>
               <li className="lp-node">
                 <div className="lp-node-icon" aria-hidden="true"><IconLaptop /></div>
-                <h3>{t('Our radiologists')}</h3>
+                <h3><CardLink to="/tour#images">{t('Our radiologists')}</CardLink></h3>
                 <p>{t('Read it and sign the report from a laptop, wherever they are.')}</p>
               </li>
             </ol>
             <dl className="lp-facts">
-              <Fact value={t('24 hours')} text={t('Day cases are read in Ethiopia; night cases in the United States.')} />
-              <Fact value={t('In minutes')} text={t('An unclaimed Emergency case alerts all of our eligible radiologists.')} />
-              <Fact value={t('1 text message')} text={t('Critical findings reach the referring physician by SMS once the report is signed.')} />
+              <Fact to="#coverage" value={t('24 hours')} text={t('Day cases are read in Ethiopia; night cases in the United States.')} />
+              <Fact to="/tour#queue" value={t('In minutes')} text={t('An unclaimed Emergency case alerts all of our eligible radiologists.')} />
+              <Fact to="/tour#report" value={t('1 text message')} text={t('Critical findings reach the referring physician by SMS once the report is signed.')} />
             </dl>
           </div>
         </section>
@@ -140,13 +145,13 @@ export function Landing() {
           <div className="lp-wrap">
             <SectionHead id="how-title" kicker={t('How it works')} title={t('From the scanner to a signed report')} />
             <ol className="lp-steps">
-              <Step n={1} title={t('Upload')} icon={<IconUpload />}>
+              <Step n={1} title={t('Upload')} icon={<IconUpload />} to={stepTo('upload')}>
                 {t('Add DICOM files, a ZIP or photos of the films, and the upload picks up where it stopped if the connection drops.')}
               </Step>
-              <Step n={2} title={t('Read')} icon={<IconEye />}>
+              <Step n={2} title={t('Read')} icon={<IconEye />} to={stepTo('read')}>
                 {t('Our radiologist on duty claims the case and opens the images in a secure viewer, with Emergency cases always at the top of the queue.')}
               </Step>
-              <Step n={3} title={t('Report')} icon={<IconDoc />}>
+              <Step n={3} title={t('Report')} icon={<IconDoc />} to={stepTo('report')}>
                 {t('Our radiologist signs the report. You download it as a PDF and can message them with any question.')}
               </Step>
             </ol>
@@ -183,14 +188,14 @@ export function Landing() {
                   name="day-ethiopia" sizes="(min-width: 900px) 540px, 100vw" width={3840} height={2560}
                   alt="Two clinicians in white coats discuss a Scan shown on a monitor in a bright office."
                 />
-                <figcaption><span className="lp-dot et" aria-hidden="true" /><b>{t('Day cases')}</b> {t('Read by our radiologists in Ethiopia')}</figcaption>
+                <figcaption><CardLink to="/tour#team"><span className="lp-dot et" aria-hidden="true" /><b>{t('Day cases')}</b> {t('Read by our radiologists in Ethiopia')}</CardLink></figcaption>
               </figure>
               <figure className="lp-photo-card">
                 <Photo
                   name="night-us" sizes="(min-width: 900px) 540px, 100vw" width={3840} height={2160}
                   alt="A doctor works at a computer in a dark office at night."
                 />
-                <figcaption><span className="lp-dot us" aria-hidden="true" /><b>{t('Night cases')}</b> {t('Read by our radiologists in the United States')}</figcaption>
+                <figcaption><CardLink to="/tour#team"><span className="lp-dot us" aria-hidden="true" /><b>{t('Night cases')}</b> {t('Read by our radiologists in the United States')}</CardLink></figcaption>
               </figure>
             </div>
             <CoverageBar />
@@ -223,10 +228,10 @@ export function Landing() {
             <div>
               <SectionHead id="safety-title" kicker={t('Safety')} title={t('Medical images stay private')} />
               <ul className="lp-checks">
-                <li><b>{t('Verified radiologists.')}</b> {t('An administrator checks every medical license before our radiologists can read.')}</li>
-                <li><b>{t('Two-factor sign-in')}</b> {t('for every account that wants it.')}</li>
-                <li><b>{t('Access checked on every image.')}</b> {t('Only the people on a case can open its images, and every view is logged.')}</li>
-                <li><b>{t('Signed and sealed.')}</b> {t('A signed report cannot be changed; corrections are added as dated addenda.')}</li>
+                <li><CardLink to="/privacy"><b>{t('Verified radiologists.')}</b> {t('An administrator checks every medical license before our radiologists can read.')}</CardLink></li>
+                <li><CardLink to="/privacy"><b>{t('Two-factor sign-in')}</b> {t('for every account that wants it.')}</CardLink></li>
+                <li><CardLink to="/privacy"><b>{t('Access checked on every image.')}</b> {t('Only the people on a case can open its images, and every view is logged.')}</CardLink></li>
+                <li><CardLink to="/privacy"><b>{t('Signed and sealed.')}</b> {t('A signed report cannot be changed; corrections are added as dated addenda.')}</CardLink></li>
               </ul>
             </div>
           </div>
@@ -305,84 +310,6 @@ function hl(text: string): ReactNode {
   return parts.length === 1 ? text : parts.map((p, i) => (i % 2 ? <S key={i} plural={p === 'Scans'} /> : p))
 }
 
-function NavBar({ signedIn, appLink, me, onSignOut }: { signedIn: boolean; appLink: string; me: Me | null; onSignOut: () => void }) {
-  const [open, setOpen] = useState(false)
-  const [scrolled, setScrolled] = useState(false)
-
-  useEffect(() => {
-    const onScroll = () => setScrolled(window.scrollY > 8)
-    onScroll()
-    window.addEventListener('scroll', onScroll, { passive: true })
-    return () => window.removeEventListener('scroll', onScroll)
-  }, [])
-
-  useEffect(() => {
-    if (!open) return
-    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') setOpen(false) }
-    window.addEventListener('keydown', onKey)
-    return () => window.removeEventListener('keydown', onKey)
-  }, [open])
-
-  // scroll-spy: the link of the section in view is highlighted
-  const [active, setActive] = useState('')
-  useEffect(() => {
-    const seen = new Map<string, boolean>()
-    const io = new IntersectionObserver((entries) => {
-      entries.forEach((e) => seen.set(e.target.id, e.isIntersecting))
-      setActive(SECTIONS.find((sec) => seen.get(sec.id))?.id ?? '')
-    }, { rootMargin: '-45% 0px -50% 0px' })
-    SECTIONS.forEach((sec) => { const el = document.getElementById(sec.id); if (el) io.observe(el) })
-    return () => io.disconnect()
-  }, [])
-
-  const close = () => setOpen(false)
-  const toTop = () => { close(); window.scrollTo({ top: 0, behavior: 'smooth' }) }
-
-  return (
-    <header className={`lp-nav${scrolled ? ' scrolled' : ''}${open ? ' open' : ''}`}>
-      <div className="lp-nav-inner">
-        <Link to="/" className="lp-logo" onClick={toTop} aria-label="Tiragn home"><Logo /></Link>
-        <button
-          type="button" className="lp-menu-btn" aria-expanded={open} aria-controls="lp-menu"
-          aria-label={open ? t('Close menu') : t('Open menu')} onClick={() => setOpen((o) => !o)}
-        >
-          <svg width="24" height="24" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round">
-            {open ? <path d="M6 6l12 12M18 6L6 18" /> : <path d="M4 7h16M4 12h16M4 17h16" />}
-          </svg>
-        </button>
-        <nav id="lp-menu" className="lp-menu" aria-label="Main">
-          <ul className="lp-links">
-            {SECTIONS.map((s) => (
-              <li key={s.id}>
-                <a href={`#${s.id}`} onClick={close} className={active === s.id ? 'active' : undefined} aria-current={active === s.id ? 'location' : undefined}>{t(s.label)}</a>
-              </li>
-            ))}
-          </ul>
-          <div className="lp-nav-actions">
-            <LangSwitch className="lp-nav-link" />
-            <Link to="/tour" className="lp-nav-link lp-nav-tour" onClick={close}>{t('Take the tour')}</Link>
-            {signedIn ? (
-              <Link to="/home" className="lp-nav-link lp-nav-app" onClick={close}>
-                {appLink}
-                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6" /></svg>
-              </Link>
-            ) : (
-              <>
-                <Link to="/sign-in" className="lp-nav-link" onClick={close}>{t('Sign in')}</Link>
-                <Link to="/sign-up" className="button primary" onClick={close}>{t('Create account')}</Link>
-              </>
-            )}
-          </div>
-        </nav>
-        {me && (
-          <div className="lp-account">
-            <Account name={me.full_name} email={me.email} role={t(ROLE_LABEL[me.role])} onSignOut={onSignOut} home={{ to: '/home', label: appLink }} />
-          </div>
-        )}
-      </div>
-    </header>
-  )
-}
 
 /** Responsive photo: AVIF, then WebP, then JPEG; 640 to 3840 px (4K) wide. The browser picks the
  * smallest file that fills the slot, so phones on slow links never download the 4K version. */
@@ -414,15 +341,28 @@ function SectionHead({ id, kicker, title, text }: { id: string; kicker: string; 
 }
 
 
-function Fact({ value, text }: { value: string; text: string }) {
-  return <div className="lp-fact"><dt>{value}</dt><dd>{text}</dd></div>
+function Fact({ value, text, to }: { value: string; text: string; to: string }) {
+  return <div className="lp-fact"><dt><CardLink to={to}>{value}</CardLink></dt><dd>{text}</dd></div>
 }
 
-function Step({ n, title, icon, children }: { n: number; title: string; icon: ReactNode; children: ReactNode }) {
+/** A card's title as its link: the link covers the whole card (icon, title, text). "#section" scrolls
+ * on this page; any other path opens that page. */
+function CardLink({ to, children }: { to: string; children: ReactNode }) {
+  return to.startsWith('#') ? <a href={to} className="lp-card-link">{children}</a> : <Link to={to} className="lp-card-link">{children}</Link>
+}
+
+/** One step of How it works. The title is the link; it covers the whole step, so the icon and the text
+ * are clickable too. */
+function Step({ n, title, icon, to, children }: { n: number; title: string; icon: ReactNode; to: string; children: ReactNode }) {
   return (
     <li className="lp-step">
       <span className="lp-step-icon" aria-hidden="true">{icon}</span>
-      <h3><span className="lp-step-n" aria-hidden="true">{String(n).padStart(2, '0')}</span><span className="lp-sr">{t('Step {n}: ', { n })}</span>{title}</h3>
+      <h3>
+        <Link to={to} className="lp-step-link">
+          <span className="lp-step-n" aria-hidden="true">{String(n).padStart(2, '0')}</span><span className="lp-sr">{t('Step {n}: ', { n })}</span>
+          <span className="lp-step-title">{title}</span>
+        </Link>
+      </h3>
       <p>{children}</p>
     </li>
   )

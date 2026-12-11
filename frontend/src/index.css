@@ -64,7 +64,7 @@ button.block { width: 100%; margin-top: 1rem; }
 input, select, textarea {
   font: inherit; width: 100%; padding: 0.55rem 0.7rem; border: 1px solid #cfd3d8; border-radius: 8px; background: #fff; min-height: 44px;
 }
-textarea { resize: vertical; }
+textarea { resize: none; } /* no resize grip in the corner of any form field */
 input:focus, select:focus, textarea:focus, button:focus-visible { outline: 2px solid var(--brand); outline-offset: 1px; }
 label { display: flex; flex-direction: column; gap: 0.3rem; font-weight: 500; font-size: 0.95rem; }
 label.check { flex-direction: row; align-items: center; gap: 0.5rem; font-weight: 400; }
@@ -204,9 +204,31 @@ th { font-size: 0.8rem; color: var(--text-2); font-weight: 600; }
 .seg button[aria-pressed='true'], .viewer-tools button[aria-pressed='true'] { background: var(--brand, #025672); color: #fff; border-color: var(--brand, #025672); }
 
 /* modal */
-.modal-backdrop { position: fixed; inset: 0; background: rgb(0 0 0 / 0.4); display: flex; align-items: center; justify-content: center; padding: 1rem; z-index: 50; }
-.modal { background: var(--surface); border-radius: 14px; padding: 1.25rem; width: min(100%, 460px); max-height: 90vh; overflow: auto; }
-.modal header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.75rem; }
+/* Popups: a dimmed, softly blurred page behind a raised card that eases in. */
+.modal-backdrop { position: fixed; inset: 0; background: rgb(8 28 36 / 0.5); backdrop-filter: blur(3px); -webkit-backdrop-filter: blur(3px); display: flex; align-items: center; justify-content: center; padding: 1rem; z-index: 50; }
+.modal { background: var(--surface); border: 1px solid var(--line); border-radius: 18px; padding: 1.5rem; width: min(100%, 460px); max-height: 90vh; overflow: auto; box-shadow: 0 30px 70px rgba(1,40,54,0.28), 0 6px 18px rgba(1,40,54,0.12); }
+.modal header { display: flex; justify-content: space-between; align-items: center; gap: 1rem; margin-bottom: 1rem; padding-bottom: 0.85rem; border-bottom: 1px solid var(--line); }
+.modal header h2 { margin: 0; font-size: 1.2rem; color: #0d2630; }
+.modal-close { width: 36px; height: 36px; display: grid; place-items: center; border-radius: 10px; color: var(--text-2); }
+.modal-close:hover { background: #eef3f5; color: var(--text); }
+/* Confirmation: a warning mark, the question, what it means, and the two choices. */
+.modal-confirm { text-align: center; padding: 1.75rem 1.5rem 1.5rem; width: min(100%, 420px); }
+.modal-confirm-icon { width: 52px; height: 52px; margin: 0 auto 1rem; display: grid; place-items: center; border-radius: 50%; background: #fdecec; color: var(--bad); box-shadow: 0 0 0 8px #fef5f5; }
+.modal-confirm h2 { margin: 0 0 0.5rem; font-size: 1.3rem; color: #0d2630; }
+.modal-confirm-text { color: var(--text-2); line-height: 1.55; }
+.modal-confirm-text p { margin: 0; }
+.modal-confirm .error { margin: 0.75rem 0 0; }
+.modal-actions { display: flex; gap: 0.75rem; margin-top: 1.5rem; }
+.modal-actions button { flex: 1; min-height: 46px; border-radius: 10px; font-weight: 600; }
+button.danger-fill { background: var(--bad); border: 1px solid var(--bad); color: #fff; box-shadow: 0 6px 16px rgba(196,43,43,0.25); }
+button.danger-fill:hover:not(:disabled) { background: #a32222; border-color: #a32222; }
+@media (max-width: 420px) { .modal-actions { flex-direction: column-reverse; } }
+@media (prefers-reduced-motion: no-preference) {
+  .modal-backdrop { animation: modal-fade 0.18s ease-out; }
+  .modal { animation: modal-pop 0.22s cubic-bezier(0.2, 0.8, 0.2, 1); }
+  @keyframes modal-fade { from { opacity: 0; } }
+  @keyframes modal-pop { from { opacity: 0; transform: translateY(10px) scale(0.97); } }
+}
 
 /* dashboard */
 .tiles { display: grid; grid-template-columns: repeat(2, 1fr); gap: 0.75rem; margin-bottom: 1rem; }
@@ -342,7 +364,7 @@ th { font-size: 0.8rem; color: var(--text-2); font-weight: 600; }
 .lp-node-hub .lp-node-icon img { width: 58px; height: 58px; }
 .lp-node h3 { font-size: 1.35rem; margin: 0 0 0.4rem; color: #0d2630; }
 .lp-node p { margin: 0 auto; max-width: 19rem; color: var(--text-2); }
-.lp-courier, .lp-flow-scan { display: none; }
+.lp-courier, .lp-flow-scan, .lp-flow-pdf { display: none; }
 .lp-flow-scan svg { display: block; width: 100%; height: 100%; }
 /* The flow in motion (one 6-second loop): the scan travels to Tiragn, then to the radiologist, and the
    report travels back. Each step lights up as the scan or report reaches it. Off for reduced motion. */
@@ -489,6 +511,40 @@ th { font-size: 0.8rem; color: var(--text-2); font-weight: 600; }
 /* Each step and each fact is one left-aligned column: the title starts on its description's left edge.
    All four share one measure (19rem, centred in the grid column), so the step and the fact below it line up. */
 .lp-node h3, .lp-node p, .lp-solution .lp-fact dt, .lp-solution .lp-fact dd { width: min(19rem, 100%); max-width: none; margin-left: auto !important; margin-right: auto !important; text-align: left; }
+/* Phones: the flow is a vertical timeline, a round trip like the wide-screen flow. Icons sit in a left
+   column; between each pair run two lanes: the forward lane (blue, down) that the scan travels from The
+   scan through Tiragn to our radiologists, and the return lane (orange, up) that the report travels back.
+   Each lane ends in an arrowhead touching the icon it enters. One 6-second loop, the same timing as the
+   wide-screen courier: the scan goes down (0-2.2 s), waits while it is read, and the report comes back up
+   (3.0-5.2 s). */
+@media (max-width: 719px) {
+  .lp-flow { gap: 2rem; max-width: 30rem; }
+  .lp-node { display: grid; grid-template-columns: 64px 1fr; column-gap: 1rem; align-items: start; text-align: left; }
+  .lp-node-icon, .lp-node-hub .lp-node-icon { grid-row: 1 / span 2; width: 64px; height: 64px; margin: 0; border-radius: 18px; }
+  .lp-node-icon svg { width: 28px; height: 28px; }
+  .lp-node-hub .lp-node-icon img { width: 44px; height: 44px; }
+  .lp-node h3 { grid-column: 2; align-self: end; margin: 0.35rem 0 0.25rem !important; width: auto; }
+  .lp-node p { grid-column: 2; margin: 0 !important; width: auto; max-width: none; }
+  /* forward lane (::after) and return lane (::before), from this icon to the next */
+  .lp-node:not(:last-child)::after { left: 24px; top: 64px; height: calc(100% - 64px + 2rem - 8px); }
+  .lp-node:not(:last-child)::before { content: ""; position: absolute; left: 38px; top: 72px; width: 2px; height: calc(100% - 72px + 2rem); background: repeating-linear-gradient(180deg, #f3a77f 0 7px, transparent 7px 14px); }
+  /* arrowheads: down into the next icon (forward), up into the icon above (return) */
+  .lp-node:not(:first-child) .lp-node-icon::after { content: ""; position: absolute; left: 20px; top: -8px; border-left: 5px solid transparent; border-right: 5px solid transparent; border-top: 8px solid #7fbccf; }
+  .lp-node:not(:last-child) .lp-node-icon::before { content: ""; position: absolute; left: 34px; bottom: -8px; border-left: 5px solid transparent; border-right: 5px solid transparent; border-bottom: 8px solid #f3a77f; }
+}
+@media (max-width: 719px) and (prefers-reduced-motion: no-preference) {
+  .lp-node:not(:last-child)::before { animation: lp-flow-up 1.1s linear infinite; }
+  @keyframes lp-flow-up { to { background-position: 0 -14px; } }
+  .lp-flow-scan, .lp-flow-pdf { display: block; position: absolute; z-index: 2; width: 18px; height: 21px; margin: -10px 0 0 -9px; opacity: 0; filter: drop-shadow(0 3px 6px rgba(1,40,54,0.25)); }
+  .lp-flow-scan { left: 25px; animation: lp-m-down 6s linear infinite; }
+  .lp-flow-pdf { left: 39px; background: url(/img/landing/flow-pdf.svg) center / contain no-repeat; animation: lp-m-up 6s linear infinite; }
+  .lp-node:nth-child(1) .lp-flow-scan { animation-delay: 0s; }
+  .lp-node:nth-child(2) .lp-flow-scan { animation-delay: 1.1s; }
+  .lp-node:nth-child(2) .lp-flow-pdf { animation-delay: 3s; }
+  .lp-node:nth-child(1) .lp-flow-pdf { animation-delay: 4.1s; }
+  @keyframes lp-m-down { 0% { opacity: 0; top: 74px; } 2% { opacity: 1; } 16% { opacity: 1; top: calc(100% + 2rem - 12px); } 18%, 100% { opacity: 0; top: calc(100% + 2rem - 12px); } }
+  @keyframes lp-m-up { 0% { opacity: 0; top: calc(100% + 2rem - 12px); } 2% { opacity: 1; } 16% { opacity: 1; top: 76px; } 18%, 100% { opacity: 0; top: 76px; } }
+}
 
 /* privacy policy and terms of service (FR-WEB-09) */
 .legal-back { margin-left: auto; color: var(--brand); font-weight: 600; text-decoration: none; }
@@ -513,6 +569,12 @@ th { font-size: 0.8rem; color: var(--text-2); font-weight: 600; }
 .lp-step h3 { display: flex; align-items: baseline; gap: 0.65rem; font-family: var(--font-display); font-weight: 600; font-size: 1.6rem; letter-spacing: -0.01em; color: #0d2630; margin: 0 0 0.6rem; }
 .lp-step-n { color: transparent; -webkit-text-stroke: 1.2px var(--brand); letter-spacing: -0.02em; }
 .lp-step p { line-height: 1.6; }
+/* Each step is a link (the title), stretched over the whole step. */
+.lp-step-link { display: inline-flex; align-items: baseline; gap: 0.65rem; color: inherit; text-decoration: none; }
+.lp-step-link::after { content: ""; position: absolute; inset: 0; z-index: 2; }
+.lp-step:hover .lp-step-title { text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: 0.18em; }
+.lp-step-link:focus-visible { outline: none; }
+.lp-step:has(.lp-step-link:focus-visible) { outline: 2px solid var(--brand); outline-offset: 8px; border-radius: 12px; }
 /* phones: a short dashed line down from the description to the next icon */
 .lp-step:not(:last-child)::after { content: ""; position: absolute; left: 27px; top: 100%; width: 2px; height: 2.25rem; background: repeating-linear-gradient(180deg, #7fbccf 0 7px, transparent 7px 14px); }
 @media (min-width: 720px) {
@@ -1354,3 +1416,32 @@ button.primary:disabled { opacity: 0.45; cursor: not-allowed; box-shadow: none; 
 .bilingual.compact { gap: 0.35rem; }
 .bilingual.compact .bi-col { padding: 0.3rem 0.5rem; }
 @media (max-width: 560px) { .bilingual { grid-template-columns: 1fr; } }
+
+/* Password field with a show/hide button (sign-up, sign-in, reset, settings, report signing). */
+.pw { position: relative; display: block; }
+.pw input { padding-right: 3rem; }
+.pw-toggle { position: absolute; top: 0; right: 0; bottom: 0; width: 44px; min-height: 0; padding: 0; display: grid; place-items: center; border: 0; background: none; color: var(--text-2); border-radius: 0 8px 8px 0; cursor: pointer; }
+.pw-toggle:hover { color: var(--brand); }
+.pw input::-ms-reveal { display: none; }
+
+/* The site menu inside the app (the same header as the landing page), and the row of page tabs under it
+   for our radiologists and the administrators. */
+.app { --nav-h: 68px; --nav-gap: 0px; }
+.lp-account { display: flex; align-items: center; gap: 0.5rem; }
+.app-tabs { position: sticky; top: var(--nav-h); z-index: 25; background: rgba(255,255,255,0.95); backdrop-filter: blur(8px); border-bottom: 1px solid var(--line); }
+.app-tabs-inner { display: flex; gap: 0.25rem; overflow-x: auto; scrollbar-width: none; padding: 0.4rem clamp(1rem, 3vw, 2rem); }
+.app-tabs-inner::-webkit-scrollbar { display: none; }
+.app-tabs a { flex: none; padding: 0.5rem 0.9rem; border-radius: 999px; color: var(--text-2); font-weight: 500; text-decoration: none; white-space: nowrap; }
+.app-tabs a:hover { color: var(--brand); background: var(--brand-tint); }
+.app-tabs a.active { color: var(--brand); background: var(--brand-tint); font-weight: 600; }
+
+/* Landing-page cards are links: the title's link covers the whole card, and hovering underlines the
+   title (solution flow, facts, photo cards, safety). */
+.lp-node, .lp-fact, .lp-photo-card, .lp-checks li { position: relative; }
+.lp-card-link { color: inherit; text-decoration: none; }
+.lp-card-link::after { content: ""; position: absolute; inset: 0; z-index: 3; }
+.lp-photo-card figcaption .lp-card-link { display: contents; }
+.lp-node:hover h3, .lp-fact:hover dt, .lp-checks li:hover b, .lp-photo-card:hover figcaption b { text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: 0.18em; }
+.lp-card-link:focus-visible { outline: none; }
+.lp-node:has(.lp-card-link:focus-visible), .lp-fact:has(.lp-card-link:focus-visible),
+.lp-checks li:has(.lp-card-link:focus-visible), .lp-photo-card:has(.lp-card-link:focus-visible) { outline: 2px solid var(--brand); outline-offset: 6px; border-radius: 12px; }

@@ -4,10 +4,9 @@
  * serves tour studies without a token and nothing else. Images: TCIA LIDC-IDRI (CC BY 3.0).
  */
 import { useEffect, useState, type ReactNode } from 'react'
-import { Link } from 'react-router'
+import { Link, useLocation } from 'react-router'
 import { CasesPerDay, CoverageBar, DayNight, HourlyTurnaround, PriorityTurnaround } from '../components/Charts'
 import { Bilingual } from '../components/Bilingual'
-import { Logo } from '../components/Logo'
 import { VerifiedBadge } from '../components/VerifiedBadge'
 import { ErrorBox, Loading, PriorityBadge, useLoad } from '../components/ui'
 import { get } from '../lib/api'
@@ -15,6 +14,7 @@ import { fmtMinutes, fmtShare, fmtTime } from '../lib/format'
 import type { Translations } from '../lib/types'
 import { SiteFooter } from './Legal'
 import { Viewer } from './radiologist/Viewer'
+import { SiteNav } from '../components/Layout'
 
 type Stats = { count: number; median_minutes: number | null; p90_minutes: number | null }
 interface Person { name: string; role: string; timezone: string; country: string }
@@ -88,6 +88,11 @@ const CHAPTERS = [
 
 export function Tour() {
   const { data, error, reload } = useLoad(() => get<TourData>('/tour'))
+  // Arriving from a landing-page card (/tour#images): scroll to that chapter once the tour has loaded.
+  const { hash } = useLocation()
+  useEffect(() => {
+    if (data && hash) requestAnimationFrame(() => document.getElementById(hash.slice(1))?.scrollIntoView())
+  }, [data, hash])
   const [active, setActive] = useState<string>('referral')
   useEffect(() => { document.title = 'Tour · Tiragn' }, [])
   useEffect(() => {
@@ -102,15 +107,7 @@ export function Tour() {
 
   return (
     <div className="landing tour">
-      <header className="lp-nav scrolled">
-        <div className="lp-nav-inner">
-          <Link to="/" className="lp-logo" aria-label="Tiragn home"><Logo /></Link>
-          <div className="row">
-            <Link to="/" className="legal-back">Home</Link>
-            <Link to="/sign-up" className="button primary small">Create account</Link>
-          </div>
-        </div>
-      </header>
+      <SiteNav />
       <main id="main">
         {error ? <div className="tour-wrap tour-pad"><ErrorBox error={error} retry={reload} /></div>
           : !data ? <div className="tour-wrap tour-pad"><Loading what="Loading the tour" /></div>

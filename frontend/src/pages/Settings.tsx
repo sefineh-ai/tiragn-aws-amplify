@@ -12,6 +12,7 @@ import { ApiError, get, patch, put } from '../lib/api'
 import { backend } from '../lib/backend'
 import { fmtTime } from '../lib/format'
 import type { Me } from '../lib/types'
+import { PasswordInput } from '../components/PasswordInput'
 
 type Channel = 'in_app' | 'email' | 'sms'
 const CHANNELS: [Channel, string][] = [['in_app', 'In app'], ['email', 'Email'], ['sms', 'Text message']]
@@ -276,7 +277,7 @@ function TwoFactor() {
       )}
       {(step === 'password' || step === 'off') && (
         <form onSubmit={step === 'off' ? turnOff : start} className="form-grid">
-          <label className="span2">Your password<input type="password" autoComplete="current-password" required value={password} onChange={(e) => setPassword(e.target.value)} /></label>
+          <label className="span2">Your password<PasswordInput autoComplete="current-password" required value={password} onChange={(e) => setPassword(e.target.value)} /></label>
           <div className="settings-actions span2">
             {error && <p className="error">{error}</p>}
             <button type="button" className="secondary" onClick={reset}>Cancel</button>
@@ -332,9 +333,9 @@ function Password() {
   return (
     <Block id="password" icon={IconKey} title="Password" hint="At least 12 characters.">
       <form onSubmit={save} className="form-grid">
-        <label className="span2">Current password<input type="password" autoComplete="current-password" required value={f.current} onChange={(e) => setF({ ...f, current: e.target.value })} /></label>
-        <label>New password<input type="password" autoComplete="new-password" minLength={12} required value={f.next} onChange={(e) => setF({ ...f, next: e.target.value })} /></label>
-        <label>Confirm new password<input type="password" autoComplete="new-password" minLength={12} required value={f.confirm} onChange={(e) => setF({ ...f, confirm: e.target.value })} /></label>
+        <label className="span2">Current password<PasswordInput autoComplete="current-password" required value={f.current} onChange={(e) => setF({ ...f, current: e.target.value })} /></label>
+        <label>New password<PasswordInput autoComplete="new-password" minLength={12} required value={f.next} onChange={(e) => setF({ ...f, next: e.target.value })} /></label>
+        <label>Confirm new password<PasswordInput autoComplete="new-password" minLength={12} required value={f.confirm} onChange={(e) => setF({ ...f, confirm: e.target.value })} /></label>
         <div className="settings-actions span2">
           <Saved ok={ok} error={error} />
           <button className="primary" disabled={busy}>{busy ? 'Changing…' : 'Change password'}</button>

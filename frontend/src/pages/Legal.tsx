@@ -7,6 +7,7 @@ import { useEffect, type ReactNode } from 'react'
 import { Link } from 'react-router'
 import { Logo } from '../components/Logo'
 import { t } from '../lib/i18n'
+import { SiteNav } from '../components/Layout'
 
 const UPDATED = '7 December 2026'
 /** The address people write to about their data and these terms. */
@@ -25,12 +26,7 @@ function LegalPage({ title, lead, children }: { title: string; lead: string; chi
   }, [title])
   return (
     <div className="landing legal">
-      <header className="lp-nav scrolled">
-        <div className="lp-nav-inner">
-          <Link to="/" className="lp-logo" aria-label="Tiragn home"><Logo /></Link>
-          <Link to="/" className="legal-back">Back to home</Link>
-        </div>
-      </header>
+      <SiteNav />
       <main id="main" className="legal-main">
         <p className="lp-kicker">Updated {UPDATED}</p>
         <h1>{title}</h1>

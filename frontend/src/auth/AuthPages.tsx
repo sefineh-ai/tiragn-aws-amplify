@@ -7,6 +7,7 @@ import { browserTz } from '../lib/format'
 import { authMessage } from './messages'
 import { useAuth } from './AuthProvider'
 import { Logo } from '../components/Logo'
+import { PasswordInput } from '../components/PasswordInput'
 import { LangSwitch, t } from '../lib/i18n'
 
 /** Plain sentences for sign-in errors. Codes are the ones the aws-amplify skill documents;
@@ -27,9 +28,17 @@ function AuthShell({ title, children }: { title: string; children: React.ReactNo
   )
 }
 
+/** Where to go after signing in: a path on this site from ?next= (a How it works step), never another
+ * site ("//host", "/\\host" or a full URL); anything else goes to the home page. */
+function safeNext(p: string | null): string {
+  return p && p.startsWith('/') && !p.startsWith('//') && !p.startsWith('/\\') ? p : '/'
+}
+
 export function SignIn() {
   const { refresh } = useAuth()
   const nav = useNavigate()
+  const [params] = useSearchParams()
+  const next = safeNext(params.get('next'))
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const [code, setCode] = useState('')
@@ -51,8 +60,11 @@ export function SignIn() {
       setBusy(false)
       if (error) return setError(authMessage(error, 'code'))
     }
+    // With ?next=, go there first: refreshing the session swaps in the signed-in routes, which would
+    // otherwise send /sign-in straight to the home page.
+    if (next !== '/') nav(next, { replace: true })
     await refresh()
-    nav('/')
+    if (next === '/') nav('/')
   }
 
   return (
@@ -61,7 +73,7 @@ export function SignIn() {
         {step === 'password' ? (
           <>
             <label>{t('Email')}<input type="email" autoComplete="email" required value={email} onChange={(e) => setEmail(e.target.value)} /></label>
-            <label>{t('Password')}<input type="password" autoComplete="current-password" required value={password} onChange={(e) => setPassword(e.target.value)} /></label>
+            <label>{t('Password')}<PasswordInput autoComplete="current-password" required value={password} onChange={(e) => setPassword(e.target.value)} /></label>
           </>
         ) : (
           <label>{t('Code from your authenticator app')}
@@ -81,6 +93,7 @@ export function SignUp() {
   const [name, setName] = useState('')
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
+  const [confirm, setConfirm] = useState('')
   const [error, setError] = useState('')
   const [sent, setSent] = useState(false)
   const [busy, setBusy] = useState(false)
@@ -88,6 +101,7 @@ export function SignUp() {
   async function submit(e: FormEvent) {
     e.preventDefault()
     if (password.length < 12) return setError(t('Use at least 12 characters for your password.'))
+    if (password !== confirm) return setError(t('The passwords do not match.'))
     setBusy(true)
     const { error } = await backend().auth.signUp.email({ email, password, name, callbackURL: `${location.origin}/` })
     setBusy(false)
@@ -110,7 +124,10 @@ export function SignUp() {
         <label>{t('Full name')}<input autoComplete="name" required value={name} onChange={(e) => setName(e.target.value)} /></label>
         <label>{t('Email')}<input type="email" autoComplete="email" required value={email} onChange={(e) => setEmail(e.target.value)} /></label>
         <label>{t('Password')} <span className="muted small">({t('at least 12 characters')})</span>
-          <input type="password" autoComplete="new-password" minLength={12} required value={password} onChange={(e) => setPassword(e.target.value)} />
+          <PasswordInput autoComplete="new-password" minLength={12} required value={password} onChange={(e) => setPassword(e.target.value)} />
+        </label>
+        <label>{t('Confirm password')}
+          <PasswordInput autoComplete="new-password" minLength={12} required value={confirm} onChange={(e) => setConfirm(e.target.value)} />
         </label>
         {error && <p className="error" role="alert">{error}</p>}
         <p className="small muted">{t('By creating an account, you agree to the')} <Link to="/terms">{t('Terms of Service')}</Link> {t('and the')} <Link to="/privacy">{t('Privacy Policy')}</Link>{t('.')}</p>
@@ -168,10 +185,12 @@ export function ForgotPassword() {
 export function ResetPassword() {
   const [params] = useSearchParams()
   const [password, setPassword] = useState('')
+  const [confirm, setConfirm] = useState('')
   const [error, setError] = useState('')
   const [done, setDone] = useState(false)
   async function submit(e: FormEvent) {
     e.preventDefault()
+    if (password !== confirm) return setError(t('The passwords do not match.'))
     const { error } = await backend().auth.resetPassword({ token: params.get('token') ?? '', newPassword: password })
     if (error) return setError(authMessage(error))
     setDone(true)
@@ -180,7 +199,8 @@ export function ResetPassword() {
     <AuthShell title="Choose a new password">
       {done ? <p>{t('Password changed.')} <Link to="/sign-in">{t('Sign in')}</Link></p> : (
         <form onSubmit={submit} className="stack">
-          <label>{t('New password')}<input type="password" minLength={12} required value={password} onChange={(e) => setPassword(e.target.value)} /></label>
+          <label>{t('New password')}<PasswordInput autoComplete="new-password" minLength={12} required value={password} onChange={(e) => setPassword(e.target.value)} /></label>
+          <label>{t('Confirm new password')}<PasswordInput autoComplete="new-password" minLength={12} required value={confirm} onChange={(e) => setConfirm(e.target.value)} /></label>
           {error && <p className="error">{error}</p>}
           <button className="primary">{t('Save password')}</button>
         </form>
